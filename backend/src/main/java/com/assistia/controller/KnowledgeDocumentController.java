@@ -3,7 +3,9 @@ package com.assistia.controller;
 import com.assistia.dto.knowledge.KnowledgeChunkResponse;
 import com.assistia.dto.knowledge.KnowledgeDocumentResponse;
 import com.assistia.entity.KnowledgeDocumentCategory;
+import com.assistia.security.AssistiaPrincipal;
 import com.assistia.service.KnowledgeDocumentIngestionService;
+import com.assistia.service.KnowledgeDocumentPublicationService;
 import com.assistia.service.ingestion.KnowledgeDocumentLifecycleService;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.MediaType;
@@ -25,12 +27,15 @@ import java.util.List;
 public class KnowledgeDocumentController {
     private final KnowledgeDocumentIngestionService ingestion;
     private final KnowledgeDocumentLifecycleService lifecycle;
+    private final KnowledgeDocumentPublicationService publication;
 
     public KnowledgeDocumentController(
             KnowledgeDocumentIngestionService ingestion,
-            KnowledgeDocumentLifecycleService lifecycle) {
+            KnowledgeDocumentLifecycleService lifecycle,
+            KnowledgeDocumentPublicationService publication) {
         this.ingestion = ingestion;
         this.lifecycle = lifecycle;
+        this.publication = publication;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -66,6 +71,15 @@ public class KnowledgeDocumentController {
         return lifecycle.findCurrentOrCandidateChunks(id, version).stream()
                 .map(KnowledgeChunkResponse::from)
                 .toList();
+    }
+
+    @PostMapping("/{id}/versions/{version}/publish")
+    public KnowledgeDocumentResponse publish(
+            @PathVariable @Positive Long id,
+            @PathVariable @Positive Integer version,
+            Authentication authentication) {
+        long publishedById = ((AssistiaPrincipal) authentication.getPrincipal()).id();
+        return KnowledgeDocumentResponse.from(publication.publish(id, version, publishedById));
     }
 
     @PostMapping("/{id}/archive")

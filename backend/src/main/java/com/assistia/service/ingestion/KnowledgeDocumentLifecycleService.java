@@ -5,6 +5,7 @@ import com.assistia.entity.KnowledgeDocument;
 import com.assistia.entity.KnowledgeDocumentCategory;
 import com.assistia.entity.KnowledgeDocumentVersion;
 import com.assistia.entity.KnowledgeDocumentVersionId;
+import com.assistia.entity.KnowledgeDocumentVersionId;
 import com.assistia.entity.KnowledgeIndexingStatus;
 import com.assistia.entity.User;
 import com.assistia.repository.KnowledgeChunkRepository;
@@ -103,6 +104,11 @@ public class KnowledgeDocumentLifecycleService {
 
         User importer = users.findById(userId)
                 .orElseThrow(() -> new EntityNotFoundException("Utilisateur introuvable."));
+        if (failedVersionToRetry != null) {
+            failedVersionToRetry.setExpectedChunkCount(null);
+            failedVersionToRetry.setPublishedAt(null);
+            failedVersionToRetry.setPublishedById(null);
+        }
         document.setOriginalFilename(filename);
         document.setMimeType(mimeType);
         document.setFileSizeBytes(fileSize);
@@ -155,6 +161,10 @@ public class KnowledgeDocumentLifecycleService {
             chunks.save(chunk);
         }
         chunks.flush();
+        KnowledgeDocumentVersion version = versions.findById(
+                        new KnowledgeDocumentVersionId(candidate.documentId(), candidate.version()))
+                .orElseThrow(() -> new EntityNotFoundException("Version documentaire introuvable."));
+        version.setExpectedChunkCount(drafts.size());
         if (document.getCurrentVersion() == 0) {
             document.setContent(extractedText);
         }

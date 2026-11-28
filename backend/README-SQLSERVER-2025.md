@@ -96,7 +96,7 @@ jitter. Les erreurs permanentes et les réponses invalides ne sont pas reprises.
 `VectorDimensionType.FLOAT32` et `PreparedStatement#setObject(..., microsoft.sql.Types.VECTOR)`. Le mapping Hibernate
 de `VECTOR` est volontairement absent. Les métadonnées du vecteur et le vecteur sont mis à jour ensemble. Une
 exécution complète passe l'état à `READY_TO_PUBLISH`; elle ne modifie jamais `current_version` et ne publie pas la
-version. Il n'existe pas encore d'endpoint ou d'ordonnanceur pour déclencher le traitement.
+version. L'indexation reste distincte de l'opération de publication.
 
 Le RAG doit être activé explicitement (`ASSISTIA_RAG_ENABLED=true`). Les paramètres dédiés, indépendants du modèle
 génératif des tickets, sont :
@@ -117,14 +117,33 @@ cd backend
 mvn -q -Dtest=GeminiEmbeddingProviderTest,KnowledgeDocumentEmbeddingServiceTest test
 ```
 
-Le test SQL Server 2025 opt-in `KnowledgeEmbeddingSqlServerTest` utilise uniquement la base jetable
-`AssistIAV6Test`, jamais la base principale `AssistIA`. Démarrer une instance candidate SQL Server 2025 et configurer
-`ASSISTIA_SQLSERVER_V6_TEST_URL`, `ASSISTIA_SQLSERVER_V6_TEST_USERNAME` et `ASSISTIA_SQLSERVER_V6_TEST_PASSWORD`, puis :
+## Phase 4B — publication documentaire
+
+La migration V8 ajoute à `knowledge_document_versions` le manifeste `expected_chunk_count` et les colonnes d'audit
+`published_at` et `published_by_id`. Le manifeste reste nul jusqu'à la fin transactionnelle de l'extraction et du
+découpage; les anciennes versions gardent leurs champs d'audit à `NULL` car leur date et leur auteur de publication
+ne sont pas connus.
+
+`POST /api/knowledge-documents/{id}/versions/{version}/publish` est réservé aux rôles `TECHNICIAN` et `ADMIN` et
+protégé par CSRF. Aucun corps n'est requis. Le serveur vérifie sous verrou pessimiste que le document est actif,
+que la candidate est encore prête et correspond à `indexing_version`, que le compte et les positions des fragments
+correspondent au manifeste et que chaque vecteur est non nul, FLOAT32, de 1 536 dimensions et cohérent avec le
+modèle configuré. Il n'appelle pas Gemini. Une transaction unique met ensuite à jour `current_version`, le statut
+`INDEXED` et les deux champs d'audit. Les erreurs de précondition répondent `409`; une ressource absente répond
+`404`. Les versions historiques et leurs fragments ne sont pas modifiés.
+
+Les tests SQL Server opt-in des documents, des embeddings et des tickets utilisent exclusivement la base isolée
+`AssistIAV6Test`. Une garde vérifie le nom de base de l'URL avant toute connexion, y compris si
+`SPRING_DATASOURCE_URL` est défini. Ne pas configurer l'URL vers la base principale `AssistIA`. Démarrer l'instance
+candidate SQL Server 2025 et configurer `ASSISTIA_SQLSERVER_V6_TEST_URL`, `ASSISTIA_SQLSERVER_V6_TEST_USERNAME` et
+`ASSISTIA_SQLSERVER_V6_TEST_PASSWORD`, puis :
 
 ```sh
-ASSISTIA_SQLSERVER_V6_TESTS=true mvn -q -Dtest=KnowledgeEmbeddingSqlServerTest test
+ASSISTIA_SQLSERVER_V6_TESTS=true mvn -q \
+  -Dtest=KnowledgeDocumentV6SqlServerTest,KnowledgeEmbeddingSqlServerTest,KnowledgeDocumentPublicationSqlServerTest,TicketRepositorySqlServerTest test
 ```
 
-Les limites actuelles sont le traitement séquentiel sans contrôle de débit global, l'absence de réservation
-inter-instance du document candidat, et l'absence du mécanisme de publication. Ne pas lancer deux indexations de la
-même version simultanément.
+La publication SQL est testée sur des données synthétiques : succès et audit, échec sans bascule de version,
+publications concurrentes, ainsi que sérialisation avec import et archivage. Les tests ne contactent jamais Gemini.
+L'indexation reste séquentielle sans contrôle de débit global; ne pas lancer deux indexations de la même version
+simultanément.

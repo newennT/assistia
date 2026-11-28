@@ -40,6 +40,15 @@ public class KnowledgeDocumentVersion {
     @Column(name = "storage_path", nullable = false, length = 512)
     private String storagePath;
 
+    @Column(name = "expected_chunk_count")
+    private Integer expectedChunkCount;
+
+    @Column(name = "published_at")
+    private LocalDateTime publishedAt;
+
+    @Column(name = "published_by_id")
+    private Long publishedById;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -76,9 +85,15 @@ public class KnowledgeDocumentVersion {
     public String getContentSha256() { return contentSha256; }
     public String getStoragePath() { return storagePath; }
     public LocalDateTime getCreatedAt() { return createdAt; }
+    public Integer getExpectedChunkCount() { return expectedChunkCount; }
+    public LocalDateTime getPublishedAt() { return publishedAt; }
+    public Long getPublishedById() { return publishedById; }
 
     public void setOriginalFilename(String originalFilename) { this.originalFilename = originalFilename; }
     public void setMimeType(String mimeType) { this.mimeType = mimeType; }
     public void setFileSizeBytes(Long fileSizeBytes) { this.fileSizeBytes = fileSizeBytes; }
     public void setStoragePath(String storagePath) { this.storagePath = storagePath; }
+    public void setExpectedChunkCount(Integer expectedChunkCount) { this.expectedChunkCount = expectedChunkCount; }
+    public void setPublishedAt(LocalDateTime publishedAt) { this.publishedAt = publishedAt; }
+    public void setPublishedById(Long publishedById) { this.publishedById = publishedById; }
 }

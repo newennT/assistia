@@ -5,6 +5,7 @@ import com.assistia.entity.KnowledgeDocumentCategory;
 import com.assistia.repository.KnowledgeChunkRepository;
 import com.assistia.repository.KnowledgeChunkVectorRepository;
 import com.assistia.repository.KnowledgeDocumentRepository;
+import com.assistia.support.SqlServerTestDatabaseGuard;
 import microsoft.sql.Vector;
 import microsoft.sql.Vector.VectorDimensionType;
 import org.junit.jupiter.api.Test;
@@ -47,29 +48,8 @@ class KnowledgeEmbeddingSqlServerTest {
     EmbeddingProvider provider;
 
     @DynamicPropertySource
-    static void protectMainDatabase(DynamicPropertyRegistry registry) {
-        String configuredUrl = System.getenv("SPRING_DATASOURCE_URL");
-        if (configuredUrl == null || configuredUrl.isBlank()) {
-            configuredUrl = System.getenv("ASSISTIA_SQLSERVER_V6_TEST_URL");
-        }
-        if (configuredUrl == null || configuredUrl.isBlank()) {
-            configuredUrl = "jdbc:sqlserver://localhost:1434;databaseName=AssistIAV6Test;"
-                    + "encrypt=true;trustServerCertificate=true;vectorTypeSupport=v2";
-        }
-        long matchingDatabaseParameters = java.util.Arrays.stream(configuredUrl.split(";"))
-                .filter(parameter -> parameter.trim().regionMatches(true, 0, "databaseName=", 0, 13))
-                .count();
-        boolean validTestDatabase = matchingDatabaseParameters == 1
-                && java.util.Arrays.stream(configuredUrl.split(";"))
-                .filter(parameter -> parameter.trim().regionMatches(true, 0, "databaseName=", 0, 13))
-                .map(parameter -> parameter.trim().substring(13))
-                .allMatch("AssistIAV6Test"::equalsIgnoreCase);
-        if (!validTestDatabase) {
-            throw new IllegalStateException(
-                    "Embedding SQL integration tests may only target the AssistIAV6Test database.");
-        }
-        String safeUrl = configuredUrl;
-        registry.add("spring.datasource.url", () -> safeUrl);
+    static void protectTestDatabase(DynamicPropertyRegistry registry) {
+        SqlServerTestDatabaseGuard.registerAssistIAV6Database(registry);
     }
 
     @Test

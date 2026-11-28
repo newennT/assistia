@@ -187,6 +187,43 @@ class AuthAndTicketSecurityIntegrationTest {
     }
 
     @Test
+    void publicationRequiresManagementRoleAndCsrf() throws Exception {
+        String path = "/api/knowledge-documents/9223372036854775807/versions/2/publish";
+        Csrf anonymousCsrf = getCsrf(null);
+        mockMvc.perform(post(path)
+                        .cookie(anonymousCsrf.cookie())
+                        .header(anonymousCsrf.headerName(), anonymousCsrf.token()))
+                .andExpect(status().isUnauthorized());
+
+        MockHttpSession userSession = login(USER_EMAIL);
+        Csrf userCsrf = getCsrf(userSession);
+        mockMvc.perform(post(path)
+                        .session(userSession)
+                        .cookie(userCsrf.cookie())
+                        .header(userCsrf.headerName(), userCsrf.token()))
+                .andExpect(status().isForbidden());
+
+        MockHttpSession technicianSession = login(TECH_EMAIL);
+        mockMvc.perform(post(path).session(technicianSession))
+                .andExpect(status().isForbidden());
+
+        Csrf technicianCsrf = getCsrf(technicianSession);
+        mockMvc.perform(post(path)
+                        .session(technicianSession)
+                        .cookie(technicianCsrf.cookie())
+                        .header(technicianCsrf.headerName(), technicianCsrf.token()))
+                .andExpect(status().isNotFound());
+
+        MockHttpSession adminSession = login(ADMIN_EMAIL);
+        Csrf adminCsrf = getCsrf(adminSession);
+        mockMvc.perform(post(path)
+                        .session(adminSession)
+                        .cookie(adminCsrf.cookie())
+                        .header(adminCsrf.headerName(), adminCsrf.token()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void userCanSeeOnlyOwnTicketsCannotSpoofCreatorAndCannotChangeStatus() throws Exception {
         MockHttpSession session = login(USER_EMAIL);
         mockMvc.perform(get("/api/tickets").session(session))

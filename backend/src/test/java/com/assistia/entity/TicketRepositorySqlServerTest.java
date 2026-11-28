@@ -2,6 +2,7 @@ package com.assistia.entity;
 
 import com.assistia.repository.TicketRepository;
 import com.assistia.repository.UserRepository;
+import com.assistia.support.SqlServerTestDatabaseGuard;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,8 @@ import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabas
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import java.util.UUID;
 
@@ -19,9 +22,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@ActiveProfiles("sqlserver")
-@EnabledIfEnvironmentVariable(named = "ASSISTIA_SQLSERVER_TESTS", matches = "true")
+@ActiveProfiles("sqlserver-v6")
+@EnabledIfEnvironmentVariable(named = "ASSISTIA_SQLSERVER_V6_TESTS", matches = "true")
 class TicketRepositorySqlServerTest {
+
+    @DynamicPropertySource
+    static void protectTestDatabase(DynamicPropertyRegistry registry) {
+        SqlServerTestDatabaseGuard.registerAssistIAV6Database(registry);
+    }
 
     @PersistenceContext
     private EntityManager entityManager;

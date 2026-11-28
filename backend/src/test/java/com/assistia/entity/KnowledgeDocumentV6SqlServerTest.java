@@ -6,6 +6,7 @@ import com.assistia.repository.UserRepository;
 import com.assistia.service.ingestion.ChunkDraft;
 import com.assistia.service.ingestion.ExtractedPage;
 import com.assistia.service.ingestion.KnowledgeDocumentLifecycleService;
+import com.assistia.support.SqlServerTestDatabaseGuard;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -16,6 +17,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -36,10 +39,16 @@ class KnowledgeDocumentV6SqlServerTest {
     @Autowired UserRepository users;
     @Autowired KnowledgeDocumentLifecycleService lifecycle;
     @Autowired JdbcTemplate jdbc;
+
+    @DynamicPropertySource
+    static void protectTestDatabase(DynamicPropertyRegistry registry) {
+        SqlServerTestDatabaseGuard.registerAssistIAV6Database(registry);
+    }
+
     @Test
-    void flywayV1ThroughV7AndJpaValidateAreActive() {
+    void flywayV1ThroughV8AndJpaValidateAreActive() {
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM dbo.flyway_schema_history WHERE success = 1", Integer.class))
-                .isEqualTo(7);
+                .isEqualTo(8);
         String type = jdbc.queryForObject("SELECT TYPE_NAME(user_type_id) FROM sys.columns " +
                 "WHERE object_id = OBJECT_ID('dbo.knowledge_chunks') AND name = 'embedding'", String.class);
         assertThat(type).isEqualTo("vector");
@@ -131,6 +140,9 @@ class KnowledgeDocumentV6SqlServerTest {
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(chunks.countByDocumentIdAndDocumentVersion(document.getId(), 2)).isZero();
+        assertThat(jdbc.queryForObject("SELECT expected_chunk_count FROM dbo.knowledge_document_versions " +
+                        "WHERE document_id=? AND document_version=2", Integer.class, document.getId()))
+                .isNull();
         assertThat(jdbc.queryForObject("SELECT current_version FROM dbo.knowledge_documents WHERE id=?",
                 Integer.class, document.getId())).isEqualTo(1);
         lifecycle.fail(candidate);
@@ -167,6 +179,9 @@ class KnowledgeDocumentV6SqlServerTest {
                 Integer.class, document.getId())).isEqualTo(2);
         assertThat(jdbc.queryForObject("SELECT indexing_status FROM dbo.knowledge_documents WHERE id=?",
                 String.class, document.getId())).isEqualTo("AWAITING_EMBEDDINGS");
+        assertThat(jdbc.queryForObject("SELECT expected_chunk_count FROM dbo.knowledge_document_versions " +
+                        "WHERE document_id=? AND document_version=2", Integer.class, document.getId()))
+                .isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT source_page FROM dbo.knowledge_chunks " +
                 "WHERE document_id=? AND document_version=2", Integer.class, document.getId())).isEqualTo(3);
         assertThat(jdbc.queryForObject("SELECT embedding FROM dbo.knowledge_chunks " +

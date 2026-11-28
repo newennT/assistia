@@ -116,3 +116,19 @@ Les requêtes et réponses utilisent des DTO et les valeurs d'enum sont les noms
 `HIGH`, `VPN`). Les erreurs d'authentification sont `401`, les droits insuffisants `403`, les données invalides
 `400`, et une ressource inexistante ou non visible `404`; les réponses d'erreur ne contiennent ni stack trace ni
 détail SQL.
+
+## Documentation de connaissances
+
+Les routes `/api/knowledge-documents/**` sont réservées aux rôles `TECHNICIAN` et `ADMIN`; toutes les requêtes
+non sûres exigent un jeton CSRF.
+
+| Méthode | Chemin | Opération |
+| --- | --- | --- |
+| `POST` | `/api/knowledge-documents` | Importer et préparer une version candidate |
+| `POST` | `/api/knowledge-documents/{id}/versions/{version}/publish` | Publier une candidate prête |
+| `POST` | `/api/knowledge-documents/{id}/archive` | Archiver logiquement le document |
+
+Une version ne peut être publiée que si son manifeste de fragments correspond exactement aux fragments enregistrés,
+si leurs positions sont continues et si tous leurs embeddings sont valides et conformes au modèle configuré. La
+publication met à jour atomiquement la version courante, le statut `INDEXED` et l'audit (`published_at`,
+`published_by_id`). Les versions précédentes et leurs fragments sont conservés.

@@ -54,7 +54,7 @@ public class KnowledgeChunkVectorRepository {
 
     private static ChunkVector map(ResultSet result) throws SQLException {
         Vector vector = result.getObject("embedding", Vector.class);
-        if (result.wasNull()) {
+        if (result.wasNull() || vector == null || vector.getData() == null) {
             vector = null;
         }
         return new ChunkVector(
