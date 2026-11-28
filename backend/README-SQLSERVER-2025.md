@@ -132,7 +132,7 @@ modèle configuré. Il n'appelle pas Gemini. Une transaction unique met ensuite 
 `INDEXED` et les deux champs d'audit. Les erreurs de précondition répondent `409`; une ressource absente répond
 `404`. Les versions historiques et leurs fragments ne sont pas modifiés.
 
-Les tests SQL Server opt-in des documents, des embeddings et des tickets utilisent exclusivement la base isolée
+Les tests SQL Server opt-in des documents, des embeddings, de la recherche vectorielle et des tickets utilisent exclusivement la base isolée
 `AssistIAV6Test`. Une garde vérifie le nom de base de l'URL avant toute connexion, y compris si
 `SPRING_DATASOURCE_URL` est défini. Ne pas configurer l'URL vers la base principale `AssistIA`. Démarrer l'instance
 candidate SQL Server 2025 et configurer `ASSISTIA_SQLSERVER_V6_TEST_URL`, `ASSISTIA_SQLSERVER_V6_TEST_USERNAME` et
@@ -147,3 +147,7 @@ La publication SQL est testée sur des données synthétiques : succès et audit
 publications concurrentes, ainsi que sérialisation avec import et archivage. Les tests ne contactent jamais Gemini.
 L'indexation reste séquentielle sans contrôle de débit global; ne pas lancer deux indexations de la même version
 simultanément.
+
+La recherche utilise la même garde et la même base isolée. `KnowledgeDocumentSearchSqlServerTest` simule le
+fournisseur d'embeddings et vérifie le classement `VECTOR_DISTANCE('cosine', ...)`, la limite, les filtres de
+publication et les métadonnées de citation; aucun appel Gemini n'est effectué.

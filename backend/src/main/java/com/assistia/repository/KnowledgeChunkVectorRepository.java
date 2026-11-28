@@ -26,6 +26,36 @@ public class KnowledgeChunkVectorRepository {
               AND embedding IS NULL AND embedding_model IS NULL AND embedding_dimension IS NULL
             """;
 
+    private static final String SEARCH_CHUNKS = """
+            SELECT TOP (?)
+                   d.id AS document_id,
+                   d.title AS document_title,
+                   d.category AS document_category,
+                   d.source_reference,
+                   v.document_version,
+                   v.original_filename,
+                   c.id AS chunk_id,
+                   c.chunk_position,
+                   c.content,
+                   c.source_page,
+                   c.source_start_offset,
+                   c.source_end_offset,
+                   VECTOR_DISTANCE('cosine', c.embedding, ?) AS cosine_distance
+            FROM dbo.knowledge_chunks c
+            JOIN dbo.knowledge_documents d
+              ON d.id = c.document_id
+            JOIN dbo.knowledge_document_versions v
+              ON v.document_id = c.document_id
+             AND v.document_version = c.document_version
+            WHERE d.archived_at IS NULL
+              AND d.current_version = c.document_version
+              AND d.indexing_status = 'INDEXED'
+              AND c.embedding IS NOT NULL
+              AND c.embedding_model = ?
+              AND c.embedding_dimension = ?
+            ORDER BY cosine_distance ASC, d.id ASC, c.chunk_position ASC
+            """;
+
     private final JdbcTemplate jdbc;
 
     public KnowledgeChunkVectorRepository(JdbcTemplate jdbc) {
@@ -34,6 +64,32 @@ public class KnowledgeChunkVectorRepository {
 
     public List<ChunkVector> findByDocumentAndVersion(Long documentId, Integer version) {
         return jdbc.query(FIND_CHUNKS, (result, rowNumber) -> map(result), documentId, version);
+    }
+
+    public List<KnowledgeChunkSearchResult> search(
+            float[] queryValues, int limit, String model, int dimensions) {
+        Vector queryVector = toSqlVector(queryValues, dimensions);
+        return jdbc.query(connection -> {
+            PreparedStatement statement = connection.prepareStatement(SEARCH_CHUNKS);
+            statement.setInt(1, limit);
+            statement.setObject(2, queryVector, microsoft.sql.Types.VECTOR);
+            statement.setNString(3, model);
+            statement.setInt(4, dimensions);
+            return statement;
+        }, (result, rowNumber) -> new KnowledgeChunkSearchResult(
+                result.getLong("document_id"),
+                result.getNString("document_title"),
+                result.getString("document_category"),
+                result.getNString("source_reference"),
+                result.getInt("document_version"),
+                result.getNString("original_filename"),
+                result.getLong("chunk_id"),
+                result.getInt("chunk_position"),
+                result.getNString("content"),
+                (Integer) result.getObject("source_page"),
+                (Long) result.getObject("source_start_offset"),
+                (Long) result.getObject("source_end_offset"),
+                result.getDouble("cosine_distance")));
     }
 
     public boolean saveEmbedding(
@@ -87,5 +143,21 @@ public class KnowledgeChunkVectorRepository {
             Vector vector,
             String model,
             Integer dimension) {
+    }
+
+    public record KnowledgeChunkSearchResult(
+            long documentId,
+            String documentTitle,
+            String documentCategory,
+            String sourceReference,
+            int documentVersion,
+            String originalFilename,
+            long chunkId,
+            int chunkPosition,
+            String content,
+            Integer sourcePage,
+            Long sourceStartOffset,
+            Long sourceEndOffset,
+            double cosineDistance) {
     }
 }

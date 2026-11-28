@@ -127,8 +127,18 @@ non sûres exigent un jeton CSRF.
 | `POST` | `/api/knowledge-documents` | Importer et préparer une version candidate |
 | `POST` | `/api/knowledge-documents/{id}/versions/{version}/publish` | Publier une candidate prête |
 | `POST` | `/api/knowledge-documents/{id}/archive` | Archiver logiquement le document |
+| `POST` | `/api/knowledge-documents/search` | Rechercher des fragments documentaires par similarité |
 
 Une version ne peut être publiée que si son manifeste de fragments correspond exactement aux fragments enregistrés,
 si leurs positions sont continues et si tous leurs embeddings sont valides et conformes au modèle configuré. La
 publication met à jour atomiquement la version courante, le statut `INDEXED` et l'audit (`published_at`,
 `published_by_id`). Les versions précédentes et leurs fragments sont conservés.
+
+La recherche reçoit `question` et une `limit` facultative (défaut 5, maximum 20). Elle utilise l'embedding de la
+question avec le même format d'entrée que les fragments, puis SQL Server `VECTOR_DISTANCE('cosine', ...)`. Seuls
+les fragments d'un document non archivé dont le statut est `INDEXED` et dont la version correspond à
+`current_version` sont admissibles; le modèle et la dimension d'embedding doivent également correspondre à la
+configuration. Les résultats incluent la distance cosine, les identifiants document/version/fragment, le nom du
+fichier versionné et les métadonnées de source réellement disponibles. Une liste vide signifie qu'aucun résultat
+admissible n'a été trouvé; l'absence du fournisseur d'embeddings renvoie `503`. Cette route ne génère pas de réponse
+par LLM.

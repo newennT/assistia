@@ -46,6 +46,22 @@ class GeminiEmbeddingProviderTest {
     }
 
     @Test
+    void embedsSearchQuestionsUsingTheExistingDocumentInputFormat() {
+        Models models = mock(Models.class);
+        EmbedContentResponse validResponse = responseWith(values(0.25f));
+        when(models.embedContent(eq(MODEL), anyString(), any(EmbedContentConfig.class)))
+                .thenReturn(validResponse);
+        GeminiEmbeddingProvider provider = new GeminiEmbeddingProvider(models, MODEL, 1536, ignored -> { });
+
+        assertThat(provider.embedQuery("  VPN à domicile  ")).hasSize(1536);
+
+        org.mockito.ArgumentCaptor<String> text = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(models).embedContent(eq(MODEL), text.capture(), any(EmbedContentConfig.class));
+        assertThat(text.getValue()).isEqualTo(
+                "title: VPN à domicile | text: VPN à domicile");
+    }
+
+    @Test
     void rejectsMissingOrMultipleEmbeddingsAndWrongDimensions() {
         assertInvalidResponse(Optional.empty());
         assertInvalidResponse(Optional.of(List.of(embedding(values(0.5f)), embedding(values(0.5f)))));

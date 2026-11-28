@@ -44,7 +44,18 @@ public class GeminiEmbeddingProvider implements EmbeddingProvider {
         if (documentTitle == null || documentTitle.isBlank() || chunkText == null || chunkText.isBlank()) {
             throw new EmbeddingProviderException("Embedding input is empty.", false);
         }
-        String input = "title: " + documentTitle.strip() + " | text: " + chunkText;
+        return embedFormatted("title: " + documentTitle.strip() + " | text: " + chunkText);
+    }
+
+    @Override
+    public float[] embedQuery(String question) {
+        if (question == null || question.isBlank()) {
+            throw new EmbeddingProviderException("Embedding input is empty.", false);
+        }
+        return embedFormatted("title: " + question.strip() + " | text: " + question.strip());
+    }
+
+    private float[] embedFormatted(String input) {
         EmbedContentConfig config = EmbedContentConfig.builder()
                 .outputDimensionality(dimensions)
                 .build();
