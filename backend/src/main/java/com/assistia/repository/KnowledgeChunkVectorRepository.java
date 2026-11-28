@@ -53,6 +53,9 @@ public class KnowledgeChunkVectorRepository {
               AND c.embedding IS NOT NULL
               AND c.embedding_model = ?
               AND c.embedding_dimension = ?
+            """;
+
+    private static final String SEARCH_ORDER = """
             ORDER BY cosine_distance ASC, d.id ASC, c.chunk_position ASC
             """;
 
@@ -68,13 +71,32 @@ public class KnowledgeChunkVectorRepository {
 
     public List<KnowledgeChunkSearchResult> search(
             float[] queryValues, int limit, String model, int dimensions) {
+        return search(queryValues, limit, model, dimensions, null);
+    }
+
+    public List<KnowledgeChunkSearchResult> searchWithinSourceReference(
+            float[] queryValues, int limit, String model, int dimensions, String sourceReference) {
+        if (sourceReference == null || sourceReference.isBlank()) {
+            throw new IllegalArgumentException("Source reference must not be blank.");
+        }
+        return search(queryValues, limit, model, dimensions, sourceReference);
+    }
+
+    private List<KnowledgeChunkSearchResult> search(
+            float[] queryValues, int limit, String model, int dimensions, String sourceReference) {
         Vector queryVector = toSqlVector(queryValues, dimensions);
+        String sql = SEARCH_CHUNKS
+                + (sourceReference == null ? "" : " AND d.source_reference = ?\n")
+                + SEARCH_ORDER;
         return jdbc.query(connection -> {
-            PreparedStatement statement = connection.prepareStatement(SEARCH_CHUNKS);
+            PreparedStatement statement = connection.prepareStatement(sql);
             statement.setInt(1, limit);
             statement.setObject(2, queryVector, microsoft.sql.Types.VECTOR);
             statement.setNString(3, model);
             statement.setInt(4, dimensions);
+            if (sourceReference != null) {
+                statement.setNString(5, sourceReference);
+            }
             return statement;
         }, (result, rowNumber) -> new KnowledgeChunkSearchResult(
                 result.getLong("document_id"),

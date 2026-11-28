@@ -52,7 +52,7 @@ public class GeminiEmbeddingProvider implements EmbeddingProvider {
         if (question == null || question.isBlank()) {
             throw new EmbeddingProviderException("Embedding input is empty.", false);
         }
-        return embedFormatted("title: " + question.strip() + " | text: " + question.strip());
+        return embedFormatted("task: search result | query: " + question.strip());
     }
 
     private float[] embedFormatted(String input) {

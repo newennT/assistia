@@ -1,0 +1,217 @@
+{
+  "version": 1,
+  "documents": [
+    {
+      "id": "vpn",
+      "title": "VPN — connexion distante",
+      "category": "NETWORK",
+      "content": "Pour résoudre un échec de connexion VPN à domicile, vérifier d'abord que le poste accède à Internet, puis contrôler le profil VPN, l'adresse du serveur, la date et l'heure système et l'état du certificat. Terminer l'authentification multifacteur et vérifier que le compte n'est pas verrouillé. Si la connexion reste bloquée, relever le code d'erreur du client et vérifier l'accès au port VPN depuis le réseau distant."
+    },
+    {
+      "id": "dns",
+      "title": "DNS — résolution des noms",
+      "category": "NETWORK",
+      "content": "Quand un nom de serveur ou de site ne se résout pas, comparer l'accès par nom et par adresse IP. Sur Windows, lancer ipconfig /all pour vérifier le DNS configuré, puis nslookup nom-du-serveur pour tester la réponse. Vider le cache avec ipconfig /flushdns et retester. Sur Linux, contrôler resolvectl status et interroger le serveur DNS. Une adresse IP fonctionnelle avec un nom en échec indique généralement un problème DNS, pas DHCP."
+    },
+    {
+      "id": "dhcp",
+      "title": "DHCP — attribution automatique d'adresse IP",
+      "category": "NETWORK",
+      "content": "Un poste sans adresse IP valide peut recevoir une adresse automatique 169.254.x.x. Vérifier la connexion Wi-Fi ou Ethernet, le VLAN et la disponibilité du serveur DHCP et de sa portée. Sous Windows, ipconfig /all affiche le serveur DHCP et le bail; ipconfig /release puis ipconfig /renew demande une nouvelle adresse. Contrôler que l'adresse, la passerelle et les DNS correspondent au sous-réseau du site."
+    },
+    {
+      "id": "internet",
+      "title": "Accès Internet — poste connecté sans navigation",
+      "category": "NETWORK",
+      "content": "Si le poste est connecté au Wi-Fi ou au réseau mais qu'aucun site ne charge, comparer avec un autre appareil. Vérifier l'état du point d'accès, du routeur et du lien opérateur, puis tester la passerelle locale et une adresse IP Internet. Si les adresses répondent mais que les noms échouent, suivre la procédure DNS. Vérifier également le proxy configuré et désactiver temporairement un VPN uniquement selon la politique du support."
+    },
+    {
+      "id": "printer",
+      "title": "Imprimante réseau — état hors ligne",
+      "category": "NETWORK",
+      "content": "Pour une imprimante réseau affichée hors ligne, vérifier son alimentation, son câble ou son Wi-Fi, son adresse IP et l'état du panneau. Tester la connectivité depuis le poste avec ping vers l'adresse de l'imprimante et comparer cette adresse à celle du port TCP/IP du pilote. Vérifier la file d'attente et redémarrer le spouleur d'impression si nécessaire. Si un seul utilisateur échoue, contrôler aussi ses autorisations d'impression."
+    },
+    {
+      "id": "account-permissions",
+      "title": "Comptes utilisateurs — accès refusé et permissions",
+      "category": "USER_ACCOUNT",
+      "content": "Quand l'authentification fonctionne mais qu'un partage ou une application répond accès refusé, vérifier le compte utilisé, son appartenance aux groupes requis et les autorisations du dossier ou de la ressource. Distinguer les permissions de partage des permissions NTFS. Vérifier le verrouillage, l'expiration du mot de passe, les groupes récemment modifiés et le délai de réplication. Ne pas demander ni consigner le mot de passe de l'utilisateur."
+    },
+    {
+      "id": "windows",
+      "title": "Windows — diagnostic d'un poste instable",
+      "category": "WINDOWS",
+      "content": "Pour un poste Windows lent ou instable, noter les symptômes et leur heure, vérifier l'espace disque, les mises à jour en attente et les processus actifs. Consulter l'Observateur d'événements pour les erreurs système et application. Vérifier l'état des services concernés, puis utiliser sfc /scannow pour contrôler les fichiers système si le diagnostic le justifie. Redémarrer seulement après avoir vérifié que les fichiers de l'utilisateur sont enregistrés."
+    },
+    {
+      "id": "linux",
+      "title": "Linux — services réseau et journaux",
+      "category": "LINUX",
+      "content": "Sur un serveur Linux, vérifier un service avec systemctl status nom-du-service et examiner ses événements avec journalctl -u nom-du-service. Contrôler les interfaces et routes avec ip addr et ip route; vérifier le DNS avec resolvectl status. Confirmer l'écoute du port attendu et l'espace disque avant de redémarrer. Préserver les journaux et la configuration pour permettre le diagnostic, notamment pour SSH, Nginx et les services internes."
+    },
+    {
+      "id": "microsoft-365",
+      "title": "Microsoft 365 — Outlook et synchronisation",
+      "category": "M365",
+      "content": "Si Outlook ne synchronise plus les messages, vérifier d'abord l'accès au webmail et l'état du service Microsoft 365. Confirmer que le compte n'est pas bloqué par une demande de connexion ou MFA. Contrôler l'état de connexion Outlook, le mode hors connexion, la taille de la boîte et les erreurs de synchronisation. Pour Teams ou OneDrive, distinguer un problème de connexion au compte d'une panne du client; noter le code d'erreur sans supprimer le profil avant sauvegarde."
+    },
+    {
+      "id": "file-server",
+      "title": "Serveur de fichiers — partage SMB introuvable",
+      "category": "NETWORK",
+      "content": "Si un serveur de fichiers ou un partage SMB est introuvable, tester la connectivité au serveur par son adresse IP puis par son nom. Vérifier le DNS, le réseau local, la route et l'accès au port TCP 445. Confirmer que le service de fichiers est disponible et que le chemin UNC est exact. Si le serveur répond mais que l'accès est refusé, vérifier les groupes et permissions du compte avec la procédure comptes et permissions."
+    }
+  ],
+  "questions": [
+    {
+      "id": "vpn-user-home",
+      "question": "Je n'arrive plus à me connecter au VPN depuis chez moi, ça reste bloqué après mon mot de passe.",
+      "relevantDocumentIds": ["vpn"]
+    },
+    {
+      "id": "vpn-short",
+      "question": "Depuis le télétravail ça tourne en boucle.",
+      "relevantDocumentIds": ["vpn"]
+    },
+    {
+      "id": "vpn-technical",
+      "question": "Le client VPN échoue après MFA sur un réseau résidentiel.",
+      "relevantDocumentIds": ["vpn"]
+    },
+    {
+      "id": "dns-user",
+      "question": "Le serveur répond avec son adresse IP mais son nom ne marche plus.",
+      "relevantDocumentIds": ["dns"]
+    },
+    {
+      "id": "dns-technical",
+      "question": "nslookup échoue alors que la connectivité IP est bonne.",
+      "relevantDocumentIds": ["dns"]
+    },
+    {
+      "id": "dns-short",
+      "question": "Les noms ne passent plus.",
+      "relevantDocumentIds": ["dns"]
+    },
+    {
+      "id": "dhcp-user",
+      "question": "Mon PC affiche une adresse 169.254 et n'accède plus au réseau.",
+      "relevantDocumentIds": ["dhcp"]
+    },
+    {
+      "id": "dhcp-technical",
+      "question": "Le poste n'obtient aucun bail DHCP après renouvellement.",
+      "relevantDocumentIds": ["dhcp"]
+    },
+    {
+      "id": "dhcp-short",
+      "question": "Plus d'adresse automatique au bureau.",
+      "relevantDocumentIds": ["dhcp"]
+    },
+    {
+      "id": "internet-user",
+      "question": "Le Wi-Fi est connecté mais aucun site ne s'ouvre.",
+      "relevantDocumentIds": ["internet"]
+    },
+    {
+      "id": "internet-technical",
+      "question": "La passerelle répond mais les destinations Internet sont injoignables.",
+      "relevantDocumentIds": ["internet"]
+    },
+    {
+      "id": "internet-short",
+      "question": "Tout est connecté, rien ne charge.",
+      "relevantDocumentIds": ["internet"]
+    },
+    {
+      "id": "printer-user",
+      "question": "L'imprimante du service apparaît hors ligne alors qu'elle est allumée.",
+      "relevantDocumentIds": ["printer"]
+    },
+    {
+      "id": "printer-technical",
+      "question": "Le port TCP/IP de l'imprimante ne correspond peut-être plus à son adresse.",
+      "relevantDocumentIds": ["printer"]
+    },
+    {
+      "id": "printer-short",
+      "question": "Je ne peux plus imprimer sur le réseau.",
+      "relevantDocumentIds": ["printer"]
+    },
+    {
+      "id": "permissions-user",
+      "question": "Mon mot de passe fonctionne mais le dossier partagé me refuse l'accès.",
+      "relevantDocumentIds": ["account-permissions"]
+    },
+    {
+      "id": "permissions-technical",
+      "question": "Vérifier groupes AD et ACL NTFS après un accès refusé au partage.",
+      "relevantDocumentIds": ["account-permissions"]
+    },
+    {
+      "id": "permissions-short",
+      "question": "Connexion OK, permission refusée.",
+      "relevantDocumentIds": ["account-permissions"]
+    },
+    {
+      "id": "windows-user",
+      "question": "Mon ordinateur Windows est devenu très lent après la dernière mise à jour.",
+      "relevantDocumentIds": ["windows"]
+    },
+    {
+      "id": "windows-technical",
+      "question": "Analyser les erreurs système dans Event Viewer et l'intégrité avec SFC.",
+      "relevantDocumentIds": ["windows"]
+    },
+    {
+      "id": "windows-short",
+      "question": "Le poste plante depuis hier.",
+      "relevantDocumentIds": ["windows"]
+    },
+    {
+      "id": "linux-user",
+      "question": "Le service web de mon serveur Linux ne démarre plus.",
+      "relevantDocumentIds": ["linux"]
+    },
+    {
+      "id": "linux-technical",
+      "question": "systemctl signale un service failed, où lire les journaux ?",
+      "relevantDocumentIds": ["linux"]
+    },
+    {
+      "id": "linux-short",
+      "question": "Le daemon est down sur Linux.",
+      "relevantDocumentIds": ["linux"]
+    },
+    {
+      "id": "m365-user",
+      "question": "Outlook n'affiche plus les nouveaux messages mais le webmail fonctionne.",
+      "relevantDocumentIds": ["microsoft-365"]
+    },
+    {
+      "id": "m365-technical",
+      "question": "Vérifier la synchro Exchange, l'état hors connexion et la session MFA.",
+      "relevantDocumentIds": ["microsoft-365"]
+    },
+    {
+      "id": "m365-short",
+      "question": "Teams et Outlook ne se synchronisent plus.",
+      "relevantDocumentIds": ["microsoft-365"]
+    },
+    {
+      "id": "fileserver-user",
+      "question": "Je ne trouve plus le serveur de fichiers depuis mon poste.",
+      "relevantDocumentIds": ["file-server"]
+    },
+    {
+      "id": "fileserver-technical",
+      "question": "Le nom du serveur SMB ne résout pas et le port 445 est fermé.",
+      "relevantDocumentIds": ["file-server"]
+    },
+    {
+      "id": "fileserver-short",
+      "question": "Le partage réseau est introuvable.",
+      "relevantDocumentIds": ["file-server"]
+    }
+  ]
+}

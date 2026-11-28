@@ -151,3 +151,59 @@ simultanément.
 La recherche utilise la même garde et la même base isolée. `KnowledgeDocumentSearchSqlServerTest` simule le
 fournisseur d'embeddings et vérifie le classement `VECTOR_DISTANCE('cosine', ...)`, la limite, les filtres de
 publication et les métadonnées de citation; aucun appel Gemini n'est effectué.
+
+## Phases 5.3 et 5.4 — évaluation de pertinence
+
+Le jeu versionné `src/test/resources/knowledge-search-relevance-v1.json` contient 10 documents et 30 questions
+fictifs, couvrant VPN, DNS, DHCP, Internet, imprimantes, comptes et permissions, Windows, Linux, Microsoft 365 et
+serveurs de fichiers. Chaque thème est interrogé en langage utilisateur, en formulation technique et en formulation
+courte. Les jugements de pertinence sont des identifiants de documents explicites; chaque scénario désigne ici un
+document attendu et un fragment synthétique par document.
+
+`KnowledgeSearchRelevanceMetricsTest` valide les calculs. Pour chaque question, Precision@K divise les documents
+attendus retrouvés dans les K premiers par K, Recall@K les divise par le nombre de documents attendus, et MRR@K
+est la moyenne de l'inverse du rang du premier document attendu (zéro s'il manque du top K). La mesure SQL compare
+les formats de requête `title: question | text: question` et `task: search result | query: question`, avec les mêmes
+embeddings documentaires (`title: … | text: …`) et `K=3` puis `K=5`. Le benchmark borne ses recherches à une
+référence synthétique unique; il conserve toutes ses lignes dans la base de test et n'efface aucune fixture.
+
+Une exécution réelle opt-in a été faite sur `AssistIAV6Test` avec Gemini `gemini-embedding-2`, 1 536 dimensions,
+10 documents et 30 questions synthétiques :
+
+| Format de question | Precision@3 | Recall@3 | MRR@3 | Precision@5 | Recall@5 | MRR@5 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `title/text` (référence) | 0,3333 | 1,0000 | 0,9667 | 0,2000 | 1,0000 | 0,9667 |
+| `task: search result` | 0,3333 | 1,0000 | 1,0000 | 0,2000 | 1,0000 | 1,0000 |
+
+Le format de requête de recherche a placé le document attendu premier pour les 30 questions; avec le format de
+référence, 28 étaient premiers et deux étaient deuxièmes (`vpn-short` et `windows-short`). Le changement améliore
+donc le MRR de 0,0333 sur ce jeu, sans modifier le rappel ni la précision mesurée. Il est implémenté dans
+`GeminiEmbeddingProvider.embedQuery`; le format des fragments existants, leurs vecteurs et le cycle de publication
+restent inchangés. Aucune autre optimisation n'est justifiée par cette seule mesure.
+
+Ces nombres ne caractérisent pas un corpus opérationnel : le jeu est petit, synthétique, rédigé avec ses documents,
+et les jugements ne sont pas indépendamment annotés. Un seul document est jugé pertinent par question; les autres
+résultats du top K sont donc comptés non pertinents, même si certains pourraient fournir un contexte utile. La
+précision basse à K=3/5 ne justifie pas à elle seule une modification de la limite ou un reranking. L'évaluation ne
+démontre pas la qualité pour des demandes réelles, des documents longs ou des questions ambiguës.
+
+Pour répéter le benchmark, disposer de SQL Server 2025 et d'une base de test dédiée `AssistIAV6Test`, puis charger
+les variables locales `GEMINI_API_KEY` et `SPRING_DATASOURCE_PASSWORD` sans les afficher. Exécuter depuis `backend/` :
+
+```sh
+set -a
+. ../.env
+. ../.env.sqlserver2025
+set +a
+export ASSISTIA_SQLSERVER_V6_TESTS=true
+export ASSISTIA_GEMINI_RELEVANCE_EVAL=true
+export ASSISTIA_SQLSERVER_V6_TEST_URL='jdbc:sqlserver://localhost:1434;databaseName=AssistIAV6Test;encrypt=true;trustServerCertificate=true;vectorTypeSupport=v2'
+export ASSISTIA_SQLSERVER_V6_TEST_USERNAME=sa
+export ASSISTIA_SQLSERVER_V6_TEST_PASSWORD="$SPRING_DATASOURCE_PASSWORD"
+mvn -q -Dtest=KnowledgeDocumentRelevanceEvaluationSqlServerTest test
+```
+
+Le test est désactivé par défaut; `SqlServerTestDatabaseGuard` refuse toute base autre que `AssistIAV6Test`.
+Il envoie exclusivement le corpus synthétique à Gemini et ajoute des fixtures isolées sous une référence unique
+à chaque exécution. Les tests unitaires et le test d'intégration SQL classique continuent à simuler le fournisseur
+et n'effectuent aucun appel externe.

@@ -46,7 +46,7 @@ class GeminiEmbeddingProviderTest {
     }
 
     @Test
-    void embedsSearchQuestionsUsingTheExistingDocumentInputFormat() {
+    void embedsSearchQuestionsUsingGeminiRetrievalQueryFormat() {
         Models models = mock(Models.class);
         EmbedContentResponse validResponse = responseWith(values(0.25f));
         when(models.embedContent(eq(MODEL), anyString(), any(EmbedContentConfig.class)))
@@ -57,8 +57,7 @@ class GeminiEmbeddingProviderTest {
 
         org.mockito.ArgumentCaptor<String> text = org.mockito.ArgumentCaptor.forClass(String.class);
         verify(models).embedContent(eq(MODEL), text.capture(), any(EmbedContentConfig.class));
-        assertThat(text.getValue()).isEqualTo(
-                "title: VPN à domicile | text: VPN à domicile");
+        assertThat(text.getValue()).isEqualTo("task: search result | query: VPN à domicile");
     }
 
     @Test
