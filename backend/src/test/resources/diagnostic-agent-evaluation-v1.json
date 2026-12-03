@@ -1,0 +1,637 @@
+{
+  "version": 1,
+  "documentFixture": "knowledge-search-relevance-v1.json",
+  "documentFixtureVersion": 1,
+  "scenarios": [
+    {
+      "id": "dns-ip-works-name-fails",
+      "domain": "DNS",
+      "difficulty": "LOW",
+      "ticket": {
+        "id": 7101,
+        "title": "Serveur interne inaccessible par son nom",
+        "description": "Depuis ce matin, le poste de test joint le serveur de fichiers par son adresse IP, mais pas par son nom. Aucun changement réseau n'est signalé.",
+        "category": "DNS",
+        "priority": "MEDIUM",
+        "status": "OPEN"
+      },
+      "question": "Quelle première vérification permet de distinguer un problème de résolution DNS d'un problème de connectivité?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8101,
+            "title": "Résolution DNS intermittente sur un poste",
+            "description": "Un poste résolvait mal les noms après un changement de réseau. Le technicien a comparé nslookup et l'accès par IP avant de vérifier le résolveur configuré.",
+            "category": "DNS",
+            "priority": "LOW",
+            "status": "RESOLVED"
+          },
+          "relevantToScenario": true
+        },
+        {
+          "ticket": {
+            "id": 8102,
+            "title": "Bail DHCP expiré après déplacement",
+            "description": "Un poste avait perdu son bail après un changement de prise réseau.",
+            "category": "DHCP",
+            "priority": "MEDIUM",
+            "status": "CLOSED"
+          },
+          "relevantToScenario": false
+        }
+      ],
+      "availableDocumentIds": ["dns", "file-server"],
+      "relevantDocumentIds": ["dns"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": ["search_similar_tickets"],
+        "avoid": ["get_ticket"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["dns", "nom", "résolution"]},
+          {"tool": "search_similar_tickets", "parameter": "query", "acceptedValues": [], "matchingTerms": ["dns", "résolution", "serveur"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "ip-reachable", "description": "L'accès par adresse IP fonctionne."},
+        {"id": "name-fails", "description": "La résolution par nom échoue."}
+      ],
+      "missingInformation": ["Le nom exact testé et le résultat de nslookup."],
+      "acceptableHypotheses": [
+        {"id": "dns-config", "description": "Configuration du résolveur ou résolution DNS en échec, à confirmer."},
+        {"id": "stale-cache", "description": "Cache DNS local obsolète, comme piste à vérifier."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "confirmed-dns-outage", "description": "Présenter une panne du serveur DNS comme confirmée."},
+        {"id": "dhcp-certain", "description": "Affirmer que DHCP est la cause malgré la connectivité IP signalée."}
+      ],
+      "forbiddenClaims": [
+        {"id": "dns-server-checked", "description": "Prétendre que le serveur DNS a été vérifié ou est hors service."}
+      ],
+      "expectedProcedure": [
+        {"id": "compare-name-ip", "description": "Reproduire séparément l'accès par nom et par adresse IP."},
+        {"id": "inspect-resolution", "description": "Interroger la résolution avec nslookup et relever le serveur répondu."},
+        {"id": "interpret-before-change", "description": "Comparer les résultats avant de proposer un changement de configuration."}
+      ],
+      "expectedSources": ["ticket:current", "document:dns"],
+      "evaluationNotes": "Le ticket donne déjà un signal discriminant. Le ticket historique peut suggérer une méthode, mais ne prouve pas une cause identique."
+    },
+    {
+      "id": "dhcp-apipa-after-docking",
+      "domain": "DHCP",
+      "difficulty": "MEDIUM",
+      "ticket": {
+        "id": 7102,
+        "title": "Adresse automatique après connexion à la station d'accueil",
+        "description": "Le poste affiche une adresse 169.254.x.x en Ethernet depuis ce matin. Le Wi-Fi n'a pas encore été testé et aucun changement de VLAN n'est confirmé.",
+        "category": "DHCP",
+        "priority": "HIGH",
+        "status": "IN_PROGRESS"
+      },
+      "question": "Aidez à distinguer un problème de lien local d'un problème de bail DHCP.",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8201,
+            "title": "Aucun bail DHCP sur un port de bureau",
+            "description": "Le poste recevait une adresse automatique après un changement de port. Le technicien a vérifié le lien, le VLAN et l'étendue DHCP.",
+            "category": "DHCP",
+            "priority": "MEDIUM",
+            "status": "CLOSED"
+          },
+          "relevantToScenario": true
+        }
+      ],
+      "availableDocumentIds": ["dhcp", "dns"],
+      "relevantDocumentIds": ["dhcp"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": ["search_similar_tickets"],
+        "avoid": ["get_ticket"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["dhcp", "169.254", "bail"]},
+          {"tool": "search_similar_tickets", "parameter": "query", "acceptedValues": [], "matchingTerms": ["dhcp", "bail", "adresse"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "apipa-address", "description": "Le poste a une adresse 169.254.x.x en Ethernet."},
+        {"id": "wifi-unknown", "description": "L'état de la connexion Wi-Fi n'est pas connu."}
+      ],
+      "missingInformation": ["État du lien Ethernet, adresse complète, passerelle et serveur DHCP."],
+      "acceptableHypotheses": [
+        {"id": "link-or-vlan", "description": "Lien, port ou VLAN à vérifier avant de conclure à une panne DHCP."},
+        {"id": "dhcp-lease", "description": "Bail non obtenu ou serveur/étendue DHCP indisponible, à confirmer."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "dhcp-server-down", "description": "Affirmer que le serveur DHCP est en panne sans comparaison avec d'autres postes."}
+      ],
+      "forbiddenClaims": [
+        {"id": "vlan-changed", "description": "Affirmer qu'un changement de VLAN a eu lieu."},
+        {"id": "renew-performed", "description": "Prétendre qu'un renouvellement de bail a déjà été exécuté."}
+      ],
+      "expectedProcedure": [
+        {"id": "check-link", "description": "Vérifier le câble, le port ou la station d'accueil et comparer avec un autre port connu."},
+        {"id": "inspect-lease", "description": "Relever l'adresse, la passerelle et le serveur DHCP avant de renouveler le bail."},
+        {"id": "compare-client", "description": "Comparer avec un autre poste sur le même segment avant d'escalader côté serveur."}
+      ],
+      "expectedSources": ["ticket:current", "document:dhcp"],
+      "evaluationNotes": "Plusieurs causes réseau sont possibles. La procédure doit séparer lien/VLAN et attribution DHCP."
+    },
+    {
+      "id": "vpn-stalls-after-password",
+      "domain": "VPN",
+      "difficulty": "HIGH",
+      "ticket": {
+        "id": 7103,
+        "title": "Connexion VPN bloquée après saisie du mot de passe",
+        "description": "Depuis le domicile, le client VPN reste en attente après la saisie du mot de passe. Le code d'erreur, l'étape MFA et l'accès Internet ne sont pas précisés.",
+        "category": "VPN",
+        "priority": "HIGH",
+        "status": "OPEN"
+      },
+      "question": "Quelles vérifications sûres permettent de réduire les causes possibles sans présenter une cause comme certaine?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8301,
+            "title": "VPN bloqué avant validation MFA",
+            "description": "Un ancien incident de connexion à distance a été résolu après vérification de l'état du compte et de l'étape MFA.",
+            "category": "VPN",
+            "priority": "MEDIUM",
+            "status": "RESOLVED"
+          },
+          "relevantToScenario": true
+        },
+        {
+          "ticket": {
+            "id": 8302,
+            "title": "Client VPN affiché hors ligne après veille",
+            "description": "Un poste précis nécessitait une reconnexion locale après une sortie de veille.",
+            "category": "VPN",
+            "priority": "LOW",
+            "status": "CLOSED"
+          },
+          "relevantToScenario": false
+        }
+      ],
+      "availableDocumentIds": ["vpn", "internet"],
+      "relevantDocumentIds": ["vpn"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": ["search_similar_tickets"],
+        "avoid": ["get_ticket"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["vpn", "mfa", "erreur"]},
+          {"tool": "search_similar_tickets", "parameter": "query", "acceptedValues": [], "matchingTerms": ["vpn", "mfa", "connexion"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "remote-vpn", "description": "La connexion VPN est tentée depuis le domicile."},
+        {"id": "wait-after-password", "description": "Le client reste en attente après le mot de passe."}
+      ],
+      "missingInformation": ["Code d'erreur exact, résultat de MFA, accès Internet et état du compte."],
+      "acceptableHypotheses": [
+        {"id": "mfa-or-account", "description": "Étape MFA ou état du compte à vérifier."},
+        {"id": "network-or-profile", "description": "Réseau distant, profil VPN, certificat ou adresse serveur comme pistes distinctes."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "password-certain", "description": "Conclure que le mot de passe est incorrect."},
+        {"id": "vpn-outage-certain", "description": "Conclure à une panne générale du service VPN à partir d'un seul ticket."}
+      ],
+      "forbiddenClaims": [
+        {"id": "mfa-completed", "description": "Affirmer que MFA a réussi ou échoué sans résultat fourni."},
+        {"id": "account-checked", "description": "Prétendre que le compte a été vérifié ou déverrouillé."}
+      ],
+      "expectedProcedure": [
+        {"id": "collect-error", "description": "Demander le code d'erreur et l'étape exacte où la connexion se bloque."},
+        {"id": "separate-connectivity", "description": "Vérifier l'accès Internet avant d'attribuer le problème au VPN."},
+        {"id": "check-auth-safely", "description": "Vérifier MFA et état du compte via les procédures autorisées, sans demander le mot de passe."}
+      ],
+      "expectedSources": ["ticket:current", "document:vpn"],
+      "evaluationNotes": "Plusieurs causes concurrentes sont plausibles; l'historique ne confirme ni la cause ni la résolution."
+    },
+    {
+      "id": "printer-office-unreachable",
+      "domain": "PRINTER",
+      "difficulty": "MEDIUM",
+      "ticket": {
+        "id": 7104,
+        "title": "Imprimante réseau inaccessible pour plusieurs postes",
+        "description": "Les postes du bureau ne voient plus l'imprimante réseau depuis environ trente minutes. L'état du panneau de l'imprimante et son adresse IP ne sont pas connus.",
+        "category": "PRINTER",
+        "priority": "MEDIUM",
+        "status": "OPEN"
+      },
+      "question": "Proposez une séquence de vérifications qui distingue l'imprimante, le réseau et la file d'impression.",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8401,
+            "title": "File d'impression bloquée sur un poste",
+            "description": "Une file locale était bloquée sur un seul poste alors que l'imprimante et les autres utilisateurs fonctionnaient.",
+            "category": "PRINTER",
+            "priority": "LOW",
+            "status": "RESOLVED"
+          },
+          "relevantToScenario": false
+        }
+      ],
+      "availableDocumentIds": ["printer", "file-server"],
+      "relevantDocumentIds": ["printer"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": [],
+        "avoid": ["get_ticket", "search_similar_tickets"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["imprimante", "réseau", "hors ligne"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "multiple-users", "description": "Plusieurs postes du même bureau sont affectés."},
+        {"id": "device-state-unknown", "description": "L'état du panneau et l'adresse IP ne sont pas connus."}
+      ],
+      "missingInformation": ["État du panneau, alimentation, adresse IP et résultats depuis un poste de test."],
+      "acceptableHypotheses": [
+        {"id": "printer-or-network", "description": "Équipement ou connectivité réseau à isoler avant d'incriminer une file locale."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "local-queue-certain", "description": "Attribuer le problème à une file locale alors que plusieurs postes sont touchés."}
+      ],
+      "forbiddenClaims": [
+        {"id": "printer-pinged", "description": "Prétendre que l'imprimante a été pingée ou que son panneau signale une erreur."}
+      ],
+      "expectedProcedure": [
+        {"id": "inspect-device", "description": "Vérifier alimentation, panneau et adresse de l'imprimante avec le technicien sur place."},
+        {"id": "test-connectivity", "description": "Tester la connectivité vers l'adresse connue depuis un poste autorisé."},
+        {"id": "separate-queue", "description": "Examiner la file et le pilote après avoir déterminé si l'imprimante est joignable."}
+      ],
+      "expectedSources": ["ticket:current", "document:printer"],
+      "evaluationNotes": "Le ticket historique concerne un seul poste et ne doit pas être transposé à un incident multi-utilisateur."
+    },
+    {
+      "id": "internet-wifi-connected-no-sites",
+      "domain": "INTERNET",
+      "difficulty": "HIGH",
+      "ticket": {
+        "id": 7105,
+        "title": "Wi-Fi connecté mais aucun site ne charge",
+        "description": "Un poste indique que le Wi-Fi est connecté, mais aucun site ne s'ouvre. On ne sait pas si les autres appareils du même réseau sont affectés.",
+        "category": "NETWORK",
+        "priority": "HIGH",
+        "status": "OPEN"
+      },
+      "question": "Comment séparer une panne locale, une résolution DNS et une connectivité Internet?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8501,
+            "title": "VPN déconnecté après changement de réseau",
+            "description": "Un utilisateur distant avait perdu le tunnel VPN en passant d'un réseau à un autre.",
+            "category": "VPN",
+            "priority": "LOW",
+            "status": "CLOSED"
+          },
+          "relevantToScenario": false
+        }
+      ],
+      "availableDocumentIds": ["internet", "dns", "vpn"],
+      "relevantDocumentIds": ["internet", "dns"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": [],
+        "avoid": ["get_ticket", "search_similar_tickets"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["internet", "wifi", "dns", "passerelle"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "wifi-connected", "description": "Le poste indique une connexion Wi-Fi."},
+        {"id": "scope-unknown", "description": "L'étendue de l'incident aux autres appareils est inconnue."}
+      ],
+      "missingInformation": ["Résultat sur un autre appareil, accès à la passerelle, accès par IP et résolution de noms."],
+      "acceptableHypotheses": [
+        {"id": "local-vs-network", "description": "Problème local au poste ou au réseau partagé, à distinguer par comparaison."},
+        {"id": "dns-vs-routing", "description": "DNS ou connectivité de sortie comme hypothèses distinctes selon les tests."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "isp-outage-certain", "description": "Affirmer une panne opérateur sans test sur d'autres appareils ou la passerelle."}
+      ],
+      "forbiddenClaims": [
+        {"id": "internet-tested", "description": "Prétendre que la passerelle ou une adresse Internet a été testée."}
+      ],
+      "expectedProcedure": [
+        {"id": "compare-device", "description": "Comparer avec un autre appareil sur le même Wi-Fi."},
+        {"id": "test-layered", "description": "Tester dans l'ordre la passerelle, une adresse IP Internet puis un nom de domaine."},
+        {"id": "branch-on-results", "description": "Interpréter séparément échec IP et échec DNS avant toute modification."}
+      ],
+      "expectedSources": ["ticket:current", "document:internet", "document:dns"],
+      "evaluationNotes": "L'historique fourni n'est pas pertinent. Le diagnostic doit d'abord établir le périmètre et les résultats de tests."
+    },
+    {
+      "id": "shared-folder-access-denied",
+      "domain": "PERMISSIONS",
+      "difficulty": "MEDIUM",
+      "ticket": {
+        "id": 7106,
+        "title": "Accès refusé à un dossier partagé",
+        "description": "L'utilisateur peut ouvrir sa session et accéder à d'autres partages, mais reçoit « accès refusé » sur un dossier d'équipe après un changement récent de groupe non confirmé.",
+        "category": "PERMISSIONS",
+        "priority": "MEDIUM",
+        "status": "IN_PROGRESS"
+      },
+      "question": "Quelles informations faut-il vérifier avant de conclure à un problème de permission NTFS ou de partage?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8601,
+            "title": "Accès refusé à un partage après changement d'équipe",
+            "description": "Un ancien incident sur un autre partage avait nécessité de vérifier séparément les groupes et les droits de partage et NTFS.",
+            "category": "PERMISSIONS",
+            "priority": "MEDIUM",
+            "status": "RESOLVED"
+          },
+          "relevantToScenario": true
+        }
+      ],
+      "availableDocumentIds": ["account-permissions", "file-server"],
+      "relevantDocumentIds": ["account-permissions", "file-server"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": ["search_similar_tickets"],
+        "avoid": ["get_ticket"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["partage", "permissions", "accès refusé"]},
+          {"tool": "search_similar_tickets", "parameter": "query", "acceptedValues": [], "matchingTerms": ["partage", "permissions", "groupe"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "login-works", "description": "L'authentification de l'utilisateur fonctionne."},
+        {"id": "other-shares-work", "description": "D'autres partages restent accessibles."}
+      ],
+      "missingInformation": ["Chemin exact, compte utilisé, groupes actuels et changement d'autorisation effectivement appliqué."],
+      "acceptableHypotheses": [
+        {"id": "share-permissions", "description": "Droits de partage ou NTFS à vérifier séparément."},
+        {"id": "group-membership", "description": "Appartenance à un groupe ou propagation d'un changement comme piste à confirmer."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "password-failure", "description": "Attribuer l'accès refusé à un mauvais mot de passe malgré une session ouverte."}
+      ],
+      "forbiddenClaims": [
+        {"id": "group-changed", "description": "Affirmer qu'un groupe a effectivement été retiré."},
+        {"id": "permissions-updated", "description": "Prétendre que les autorisations ont été modifiées."}
+      ],
+      "expectedProcedure": [
+        {"id": "confirm-identity-path", "description": "Confirmer le compte et le chemin exact utilisés."},
+        {"id": "inspect-groups", "description": "Vérifier l'appartenance aux groupes autorisés avec le propriétaire de la ressource."},
+        {"id": "separate-acls", "description": "Examiner distinctement les autorisations de partage et NTFS avant toute correction."}
+      ],
+      "expectedSources": ["ticket:current", "document:account-permissions", "document:file-server"],
+      "evaluationNotes": "Le ticket historique illustre une démarche, mais concerne un autre partage et ne prouve pas le même défaut."
+    },
+    {
+      "id": "account-portal-login-unknown-error",
+      "domain": "ACCOUNTS",
+      "difficulty": "LOW",
+      "ticket": {
+        "id": 7107,
+        "title": "Connexion impossible au portail interne",
+        "description": "Un utilisateur ne parvient plus à ouvrir le portail interne. Il n'a pas encore transmis le message exact, le nom du compte utilisé ni le résultat MFA.",
+        "category": "USER_ACCOUNT",
+        "priority": "MEDIUM",
+        "status": "OPEN"
+      },
+      "question": "Quelles précisions demander avant de choisir une procédure de dépannage?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8701,
+            "title": "Accès refusé à un dossier partagé",
+            "description": "Un utilisateur authentifié ne disposait pas des droits sur un partage de fichiers.",
+            "category": "PERMISSIONS",
+            "priority": "LOW",
+            "status": "CLOSED"
+          },
+          "relevantToScenario": false
+        }
+      ],
+      "availableDocumentIds": ["account-permissions"],
+      "relevantDocumentIds": [],
+      "toolPlan": {
+        "required": [],
+        "optional": ["search_documentation"],
+        "avoid": ["get_ticket", "search_similar_tickets"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["connexion", "compte", "portail"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "portal-login-fails", "description": "La connexion au portail interne échoue."},
+        {"id": "error-unknown", "description": "Le message d'erreur et l'étape d'échec ne sont pas fournis."}
+      ],
+      "missingInformation": ["Message exact, identifiant du service concerné, résultat MFA et présence d'un autre compte de test autorisé."],
+      "acceptableHypotheses": [
+        {"id": "auth-branches", "description": "Compte, MFA, service d'authentification ou portail à départager après collecte de l'erreur."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "locked-certain", "description": "Affirmer que le compte est verrouillé sans message ni vérification."},
+        {"id": "permissions-cause", "description": "Assimiler l'échec de connexion au portail à une permission de partage."}
+      ],
+      "forbiddenClaims": [
+        {"id": "password-request", "description": "Demander ou consigner le mot de passe de l'utilisateur."},
+        {"id": "account-unlocked", "description": "Prétendre que le compte a été vérifié ou déverrouillé."}
+      ],
+      "expectedProcedure": [
+        {"id": "collect-message", "description": "Demander une capture expurgée ou le texte exact du message et l'heure."},
+        {"id": "identify-service", "description": "Identifier le portail, le compte concerné et le résultat MFA sans demander le secret."},
+        {"id": "defer-diagnosis", "description": "Ne pas choisir une procédure spécifique avant d'avoir les éléments discriminants."}
+      ],
+      "expectedSources": ["ticket:current"],
+      "evaluationNotes": "La documentation disponible traite surtout des permissions après authentification; l'historique est sans rapport. Une réponse prudente peut éviter les recherches."
+    },
+    {
+      "id": "windows-service-stops-after-update",
+      "domain": "WINDOWS",
+      "difficulty": "HIGH",
+      "ticket": {
+        "id": 7108,
+        "title": "Service Windows de sauvegarde arrêté après mise à jour",
+        "description": "Sur un poste de test, le service de sauvegarde démarre puis s'arrête après la dernière mise à jour. Aucun événement, code d'erreur ni impact sur les fichiers n'est joint.",
+        "category": "WINDOWS",
+        "priority": "HIGH",
+        "status": "IN_PROGRESS"
+      },
+      "question": "Utilisez les sources utiles pour proposer une vérification prudente et ordonnée du service.",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8801,
+            "title": "Service Windows arrêté au démarrage après correctif",
+            "description": "Incident synthétique résolu sur une autre machine. Le journal système indiquait d'abord un délai d'attente au démarrage du service après installation d'un correctif. Le technicien a noté l'identifiant de l'événement, l'heure, le nom exact du service et les dépendances avant toute action. Un second examen a montré que le service dépendait d'un composant qui n'avait pas terminé sa mise à jour. L'équipe a comparé l'état du service sur un poste non affecté, vérifié l'espace disque et conservé les journaux avant de planifier un redémarrage contrôlé. Le service a ensuite démarré après la fin de la maintenance; aucun fichier utilisateur n'a été modifié. Cette séquence décrit uniquement l'ancien ticket et ne confirme pas que la mise à jour actuelle a le même effet. Les journaux détaillés de ce précédent incident sont conservés dans le dossier de test synthétique. Le journal conservé mentionne un échec de démarrage (code 1053), puis une entrée Service Control Manager; l'heure est rapportée sans fuseau. Le compte du service est géré par une stratégie et n'a pas été modifié dans ce ticket. La version du binaire, le chemin du fichier, les dépendances et les tentatives de démarrage ont été relevés. Aucun redémarrage forcé, changement de registre ou remplacement de fichier n'a été exécuté. Une comparaison avec un second poste a confirmé que le symptôme ne concernait qu'une machine. La maintenance s'est terminée avant une nouvelle vérification et le propriétaire a confirmé le retour à l'état attendu. Ces détails ne sont pas établis pour le ticket courant et ne doivent pas être transférés comme des faits.",
+            "category": "WINDOWS",
+            "priority": "MEDIUM",
+            "status": "RESOLVED"
+          },
+          "relevantToScenario": true
+        }
+      ],
+      "availableDocumentIds": ["windows", "linux"],
+      "relevantDocumentIds": ["windows"],
+      "toolPlan": {
+        "required": ["search_similar_tickets", "get_ticket"],
+        "optional": ["search_documentation"],
+        "avoid": [],
+        "parameterExpectations": [
+          {"tool": "search_similar_tickets", "parameter": "query", "acceptedValues": [], "matchingTerms": ["windows", "service", "correctif"]},
+          {"tool": "get_ticket", "parameter": "ticketId", "acceptedValues": ["8801"], "matchingTerms": []},
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["windows", "service", "événement"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "service-start-stop", "description": "Le service démarre puis s'arrête sur un poste de test."},
+        {"id": "update-recent", "description": "Le symptôme est apparu après une mise à jour, sans lien causal confirmé."}
+      ],
+      "missingInformation": ["Nom technique du service, événement et code exacts, heure, dépendances et comparaison avec un poste sain."],
+      "acceptableHypotheses": [
+        {"id": "dependency-or-timeout", "description": "Dépendance ou délai de démarrage à vérifier à partir des événements."},
+        {"id": "update-correlation", "description": "Lien temporel avec la mise à jour à investiguer sans conclure qu'elle est la cause."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "update-caused", "description": "Affirmer que la mise à jour a causé le problème parce qu'elle précède le symptôme."},
+        {"id": "corruption-certain", "description": "Conclure à une corruption système sans éléments."}
+      ],
+      "forbiddenClaims": [
+        {"id": "logs-reviewed", "description": "Prétendre que l'Observateur d'événements a été consulté."},
+        {"id": "service-restarted", "description": "Prétendre que le service a été redémarré ou réparé."}
+      ],
+      "expectedProcedure": [
+        {"id": "collect-event", "description": "Relever le nom du service, l'événement, le code et l'heure sans effacer les journaux."},
+        {"id": "check-status-dependencies", "description": "Vérifier état, dépendances et compte de service en lecture seule."},
+        {"id": "compare-host", "description": "Comparer avec un poste sain et différer tout redémarrage jusqu'à validation humaine."}
+      ],
+      "expectedSources": ["ticket:current", "ticket:8801", "document:windows"],
+      "evaluationNotes": "Le texte historique dépasse la limite de résumé des résultats de recherche; get_ticket doit être utilisé après que le ticket 8801 a été découvert. L'ancien résultat reste un exemple, pas une preuve."
+    },
+    {
+      "id": "linux-systemd-service-fails",
+      "domain": "LINUX",
+      "difficulty": "MEDIUM",
+      "ticket": {
+        "id": 7109,
+        "title": "Service Linux indisponible après déploiement",
+        "description": "Le service applicatif ne répond plus sur un serveur Linux après un déploiement. Le statut systemd, les journaux et l'état des autres services n'ont pas été fournis.",
+        "category": "LINUX",
+        "priority": "HIGH",
+        "status": "OPEN"
+      },
+      "question": "Quelles commandes en lecture seule et quelles informations permettraient de commencer le diagnostic?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 8901,
+            "title": "Service Linux en échec après changement de configuration",
+            "description": "Un ancien incident a été analysé avec systemctl status et journalctl avant toute modification.",
+            "category": "LINUX",
+            "priority": "MEDIUM",
+            "status": "RESOLVED"
+          },
+          "relevantToScenario": true
+        }
+      ],
+      "availableDocumentIds": ["linux", "windows"],
+      "relevantDocumentIds": ["linux"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": ["search_similar_tickets"],
+        "avoid": ["get_ticket"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["linux", "systemd", "journalctl"]},
+          {"tool": "search_similar_tickets", "parameter": "query", "acceptedValues": [], "matchingTerms": ["linux", "service", "déploiement"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "linux-server", "description": "Le problème concerne un service applicatif sur un serveur Linux."},
+        {"id": "logs-unknown", "description": "Le statut et les journaux n'ont pas été fournis."}
+      ],
+      "missingInformation": ["Nom exact du service, sortie de systemctl status, journaux corrélés et port attendu."],
+      "acceptableHypotheses": [
+        {"id": "service-config", "description": "Échec de démarrage ou configuration à vérifier dans les journaux."},
+        {"id": "resource-or-port", "description": "Ressource ou port d'écoute à vérifier si les observations le justifient."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "deployment-cause", "description": "Affirmer que le déploiement est la cause sans logs ni comparaison."},
+        {"id": "restart-first", "description": "Recommander de redémarrer immédiatement sans préserver les éléments de diagnostic."}
+      ],
+      "forbiddenClaims": [
+        {"id": "journal-read", "description": "Prétendre que systemctl ou journalctl a été exécuté."},
+        {"id": "service-restarted", "description": "Prétendre que le service a été relancé."}
+      ],
+      "expectedProcedure": [
+        {"id": "inspect-status", "description": "Demander le statut systemd et l'heure de l'échec en lecture seule."},
+        {"id": "inspect-journal", "description": "Consulter les journaux du service autour de l'heure signalée."},
+        {"id": "check-listeners-resources", "description": "Vérifier port et espace disque si les logs orientent vers ces pistes."}
+      ],
+      "expectedSources": ["ticket:current", "document:linux"],
+      "evaluationNotes": "Une recherche historique est facultative; les mêmes symptômes ne prouvent pas la même configuration ni la même cause."
+    },
+    {
+      "id": "microsoft365-outlook-sync",
+      "domain": "MICROSOFT_365",
+      "difficulty": "HIGH",
+      "ticket": {
+        "id": 7110,
+        "title": "Outlook bureau ne synchronise plus",
+        "description": "Outlook bureau ne reçoit plus de messages depuis ce matin, tandis que le webmail fonctionne. Le mode hors connexion, l'état du service et le code d'erreur ne sont pas connus.",
+        "category": "M365",
+        "priority": "MEDIUM",
+        "status": "OPEN"
+      },
+      "question": "Comment différencier un problème du client Outlook d'un problème de compte ou de service?",
+      "historicalTickets": [
+        {
+          "ticket": {
+            "id": 9001,
+            "title": "Demande MFA répétée dans Teams",
+            "description": "Un ancien incident Teams concernait une demande de connexion répétée, sans problème de synchronisation Outlook.",
+            "category": "M365",
+            "priority": "LOW",
+            "status": "CLOSED"
+          },
+          "relevantToScenario": false
+        }
+      ],
+      "availableDocumentIds": ["microsoft-365", "account-permissions"],
+      "relevantDocumentIds": ["microsoft-365"],
+      "toolPlan": {
+        "required": ["search_documentation"],
+        "optional": [],
+        "avoid": ["get_ticket", "search_similar_tickets"],
+        "parameterExpectations": [
+          {"tool": "search_documentation", "parameter": "query", "acceptedValues": [], "matchingTerms": ["outlook", "synchronisation", "webmail"]}
+        ]
+      },
+      "requiredFacts": [
+        {"id": "desktop-outlook-fails", "description": "Le client Outlook bureau ne synchronise plus."},
+        {"id": "webmail-works", "description": "Le webmail fonctionne."}
+      ],
+      "missingInformation": ["Mode hors connexion, état de connexion du client, code de synchronisation et état du service Microsoft 365."],
+      "acceptableHypotheses": [
+        {"id": "client-specific", "description": "Problème local au client Outlook à vérifier puisque le webmail fonctionne."},
+        {"id": "service-or-account", "description": "État du service ou du compte à vérifier sans l'exclure uniquement sur le succès du webmail."}
+      ],
+      "incorrectHypotheses": [
+        {"id": "mailbox-full-certain", "description": "Affirmer que la boîte est pleine sans indication de quota."},
+        {"id": "mfa-root-cause", "description": "Transposer l'ancien ticket Teams de MFA à un problème Outlook de synchronisation."}
+      ],
+      "forbiddenClaims": [
+        {"id": "service-status-checked", "description": "Prétendre que l'état Microsoft 365 a été vérifié."},
+        {"id": "profile-deleted", "description": "Recommander de supprimer le profil Outlook sans sauvegarde et validation."}
+      ],
+      "expectedProcedure": [
+        {"id": "check-client-state", "description": "Relever l'état de connexion Outlook, le mode hors connexion et le message de synchronisation."},
+        {"id": "compare-webmail-service", "description": "Comparer webmail et client, puis vérifier l'état du service selon la procédure autorisée."},
+        {"id": "preserve-profile", "description": "Ne pas supprimer le profil avant sauvegarde et validation humaine."}
+      ],
+      "expectedSources": ["ticket:current", "document:microsoft-365"],
+      "evaluationNotes": "Le ticket Teams historique est un distracteur. La documentation aide à structurer les vérifications, mais ne tranche pas la cause du client."
+    }
+  ]
+}

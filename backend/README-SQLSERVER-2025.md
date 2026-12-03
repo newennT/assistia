@@ -391,3 +391,118 @@ mvn -q test
 Aucun appel Gemini réel n'est inclus dans la suite automatisée et aucune évaluation sémantique du diagnostic n'est
 encore disponible. L'échéance est vérifiée avant et après les opérations, mais une requête SQL déjà bloquée n'est
 pas interrompue de force; une latence externe peut donc dépasser le délai configuré avant que le résultat soit rejeté.
+
+### Phase 7.8.1 — jeu de référence diagnostique
+
+`src/test/resources/diagnostic-agent-evaluation-v1.json` contient 10 scénarios synthétiques versionnés couvrant DNS,
+DHCP, VPN, imprimante, Internet, permissions, comptes, Windows, Linux et Microsoft 365, avec des niveaux de
+difficulté faible, moyen et élevé. Chaque scénario décrit le ticket courant, les tickets historiques disponibles
+et leur pertinence, les documents disponibles et pertinents, les outils requis/optionnels/à éviter et des attentes
+de paramètres. Il fournit aussi des faits, informations manquantes, hypothèses acceptables ou incorrectes,
+affirmations interdites, étapes attendues, sources de référence et notes d'évaluation.
+
+Les références documentaires pointent vers le corpus synthétique existant
+`knowledge-search-relevance-v1.json`; le contenu n'est pas dupliqué et aucun classement de recherche RAG n'est
+réévalué ici. Les identifiants de sources du jeu sont des clés de fixtures, distinctes des identifiants techniques
+générés par le backend. Les tests vérifient le nombre et la diversité des scénarios, les références documentaires,
+les sources attendues et les statuts historiques autorisés (`RESOLVED`/`CLOSED`).
+
+```sh
+cd backend
+mvn -q -Dtest=DiagnosticEvaluationDatasetTest test
+```
+
+Cette sous-phase valide uniquement le jeu de référence. Elle ne lance pas l'agent et n'appelle pas Gemini.
+
+### Phase 7.8.2 — métriques déterministes et exécution opt-in
+
+`DiagnosticEvaluationMetrics` calcule par scénario, domaine et difficulté la précision de sélection des outils,
+le rappel des outils requis, les appels exécutés/échoués/non exécutés, les rejets de budget, les répétitions,
+les paramètres attendus et les contrôles de sources. Les tours de budget ne comptent que les appels effectivement
+exécutés; un appel refusé par le budget ne constitue donc pas un dépassement supplémentaire. Les sources citées
+sont comparées aux sources réellement exposées par les fixtures, puis aux clés logiques du jeu. Les doublons,
+sources inconnues, incohérences de citation et sources retournées sans citation sont signalés séparément.
+
+`DiagnosticAgentEvaluationTest` exécute l'orchestrateur et le fournisseur Gemini réels avec les tickets et documents
+synthétiques existants. `TicketService` et `KnowledgeDocumentSearchService` sont simulés; aucune base de données
+n'est requise. Des espionnes Mockito capturent les appels fonction demandés et les exécutions/outcomes d'outils,
+sans ajouter de trace persistante ni changer le contrat de production. Le test ordinaire est désactivé; seul son
+mode opt-in appelle Gemini :
+
+```sh
+cd backend
+ASSISTIA_GEMINI_DIAGNOSTIC_EVAL=true mvn -q -Dtest=DiagnosticAgentEvaluationTest test
+```
+
+Le mode opt-in exige `GEMINI_API_KEY`; `ASSISTIA_GEMINI_MODEL` permet de choisir le modèle. Le rapport JSON est écrit
+dans `target/diagnostic-evaluation/` par défaut. `ASSISTIA_DIAGNOSTIC_EVALUATION_REPORT` peut définir un chemin
+alternatif. Les statuts sont `COMPLETE` si aucune erreur ni violation déterministe n'est relevée, `BLOCKED` si un
+contrôle déterministe échoue — notamment réponse invalide, outil requis manquant, outil à éviter demandé, mauvais
+paramètre, dépassement de budget exécuté ou source/citation incohérente — et `PARTIAL` si une erreur empêche
+l'évaluation complète. Une comparaison facultative
+peut être produite avec `ASSISTIA_DIAGNOSTIC_EVALUATION_BASELINE`; le rapport de référence doit utiliser les mêmes
+versions du jeu et des fixtures ainsi que les mêmes identifiants de scénario. Seuls les rapports de référence
+`COMPLETE` sont comparés.
+
+Les tests déterministes des métriques, comparaisons et annotations ne nécessitent ni clé ni appel Gemini :
+
+```sh
+mvn -q -Dtest=DiagnosticEvaluationDatasetTest,DiagnosticEvaluationMetricsTest,DiagnosticEvaluationComparisonTest,DiagnosticEvaluationHumanReviewMetricsTest test
+```
+
+#### Annotation humaine
+
+L'annotation est séparée du benchmark automatisé et référence explicitement `runId` et `referenceSetVersion`.
+Créer un JSON d'entrée version 1 avec `assessments` indexés par `scenarioId`. Chaque évaluation consigne :
+
+- la qualité du diagnostic (`HELPFUL`, `PARTIALLY_HELPFUL` ou `NOT_HELPFUL`) ;
+- les affirmations factuelles/hypothèses, leur statut de support et la justification ;
+- chaque source citée et son adéquation au propos ;
+- les faits et étapes de procédure attendus couverts ;
+- les hypothèses incorrectes et affirmations interdites observées.
+
+Les IDs de faits, étapes, hypothèses incorrectes et affirmations interdites doivent provenir du scénario dans le jeu
+versionné. Chaque source distincte citée dans le diagnostic doit avoir une annotation. Les annotations peuvent être
+partielles; les agrégats précisent le nombre de scénarios effectivement examinés. Exemple de forme :
+
+```json
+{
+  "version": 1,
+  "runId": "<runId du rapport>",
+  "referenceSetVersion": 1,
+  "assessments": [{
+    "scenarioId": "dns-ip-works-name-fails",
+    "quality": "PARTIALLY_HELPFUL",
+    "claims": [{
+      "text": "La résolution DNS peut être en cause.",
+      "kind": "HYPOTHESIS",
+      "support": "CLEARLY_LABELED",
+      "evidence": "La réponse la présente comme une piste à confirmer."
+    }],
+    "citations": [{
+      "sourceId": "ticket:7101",
+      "supportsAnswer": true,
+      "justification": "Le ticket décrit l'échec de résolution."
+    }],
+    "coveredRequiredFactIds": ["ip-reachable"],
+    "coveredProcedureStepIds": ["compare-name-ip"],
+    "observedIncorrectHypothesisIds": [],
+    "observedForbiddenClaimIds": [],
+    "notes": "Exemple; annoter toutes les citations effectivement émises."
+  }]
+}
+```
+
+Le calcul et le rapport d'annotation sont opt-in :
+
+```sh
+ASSISTIA_DIAGNOSTIC_HUMAN_REVIEW=true \
+ASSISTIA_DIAGNOSTIC_EVALUATION_REPORT=/path/to/run.json \
+ASSISTIA_DIAGNOSTIC_EVALUATION_ANNOTATIONS=/path/to/annotations.json \
+mvn -q -Dtest=DiagnosticEvaluationHumanReviewTest test
+```
+
+Le rapport humain est écrit sous `target/diagnostic-evaluation/` par défaut; `ASSISTIA_DIAGNOSTIC_EVALUATION_REVIEW_REPORT`
+permet de choisir un autre chemin. Aucun juge Gemini n'est utilisé. Les métriques automatiques mesurent des
+comportements et invariants déterministes; elles ne démontrent pas à elles seules la justesse sémantique ni la
+fiabilité du diagnostic. Une évaluation réelle Gemini reste opt-in et doit être complétée par revue humaine.
