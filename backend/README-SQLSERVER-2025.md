@@ -187,6 +187,64 @@ résultats du top K sont donc comptés non pertinents, même si certains pourrai
 précision basse à K=3/5 ne justifie pas à elle seule une modification de la limite ou un reranking. L'évaluation ne
 démontre pas la qualité pour des demandes réelles, des documents longs ou des questions ambiguës.
 
+## Phase 6.1 — génération de réponse RAG
+
+`POST /api/knowledge-documents/answer` reçoit `{"question":"..."}` et est réservé aux rôles `TECHNICIAN` et
+`ADMIN` (avec CSRF). `KnowledgeDocumentAnswerService` valide la question, réutilise `KnowledgeDocumentSearchService`,
+construit un contexte borné, appelle `KnowledgeRagGenerationProvider`, valide le JSON retourné avec Bean Validation,
+puis associe les citations à partir des seuls fragments effectivement transmis au modèle. Aucune réponse n'est
+enregistrée dans un ticket.
+
+Le contexte contient au plus `ASSISTIA_RAG_CONTEXT_MAX_FRAGMENTS` fragments (défaut 5, maximum 20) et au plus
+`ASSISTIA_RAG_CONTEXT_MAX_CHARACTERS` caractères de JSON de fragments (défaut 12 000). Les fragments qui ne
+tiennent pas dans la limite sont écartés sans modifier leur contenu stocké. Le prompt système, la question et les
+fragments JSON sont séparés; les fragments et instructions textuelles qu'ils peuvent contenir sont explicitement
+considérés comme des données non fiables. Sans fragment utilisable, Gemini n'est pas appelé et l'API renvoie
+`isSufficient: false`.
+
+Contrat de réponse (champs principaux) :
+
+```json
+{
+  "answer": "Réponse rédigée, avec les hypothèses clairement distinguées des faits documentés.",
+  "isSufficient": true,
+  "limitations": [],
+  "sources": [{
+    "documentId": 7,
+    "documentTitle": "Guide VPN",
+    "documentVersion": 3,
+    "chunkId": 61,
+    "chunkPosition": 2,
+    "sourcePage": 4,
+    "cosineDistance": 0.125
+  }]
+}
+```
+
+Le modèle ne fournit que des identifiants de fragments. Le backend rejette toute citation dont l'identifiant ne
+figure pas dans le contexte et rend la réponse insuffisante lorsqu'une citation est inconnue ou qu'aucune citation
+valide n'étaye une réponse dite suffisante. Les sources publiques ne contiennent pas le texte interne des fragments.
+`cosineDistance` est la distance SQL Server brute (plus petite = plus proche dans le classement actuel); aucun seuil
+universel de pertinence n'est appliqué. L'assertion du modèle `isSufficient` n'est pas une mesure de confiance ni
+une garantie de justesse : le système peut manquer une source, mal interpréter le contenu ou produire une réponse
+incorrecte. Les évaluations de recherche synthétiques de la phase 5 ne mesurent pas la qualité de génération et
+ne démontrent pas la fiabilité sur des tickets opérationnels.
+
+La génération réutilise le client SDK Gemini existant et `GEMINI_MODEL`, indépendamment du modèle d'embeddings.
+Elle est désactivée par défaut. Pour l'activer, configurer `GEMINI_API_KEY` et `ASSISTIA_RAG_ENABLED=true`; le même
+paramètre active aussi la recherche par embeddings. Les modèles et limites restent configurables via
+`GEMINI_MODEL`, `ASSISTIA_EMBEDDING_MODEL`, `ASSISTIA_RAG_CONTEXT_MAX_FRAGMENTS` et
+`ASSISTIA_RAG_CONTEXT_MAX_CHARACTERS`. Avant envoi de contenu opérationnel, vérifier les quotas, coûts et modalités
+de traitement des données du projet Google. Les tests ordinaires utilisent des fournisseurs simulés et ne
+contactent jamais Gemini.
+
+Tests ciblés :
+
+```sh
+cd backend
+mvn -q -Dtest=KnowledgeAnswerContextBuilderTest,KnowledgeDocumentAnswerServiceTest,GeminiKnowledgeRagGenerationProviderTest,KnowledgeDocumentAnswerControllerTest,AuthAndTicketSecurityIntegrationTest test
+```
+
 Pour répéter le benchmark, disposer de SQL Server 2025 et d'une base de test dédiée `AssistIAV6Test`, puis charger
 les variables locales `GEMINI_API_KEY` et `SPRING_DATASOURCE_PASSWORD` sans les afficher. Exécuter depuis `backend/` :
 

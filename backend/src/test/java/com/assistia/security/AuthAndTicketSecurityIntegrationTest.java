@@ -272,6 +272,49 @@ class AuthAndTicketSecurityIntegrationTest {
     }
 
     @Test
+    void documentAnswersRequireTechnicianOrAdminAndExposeTheEndpoint() throws Exception {
+        String path = "/api/knowledge-documents/answer";
+        String requestBody = "{\"question\":\"Comment dépanner le VPN ?\"}";
+        Csrf anonymousCsrf = getCsrf(null);
+        mockMvc.perform(post(path)
+                        .cookie(anonymousCsrf.cookie())
+                        .header(anonymousCsrf.headerName(), anonymousCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isUnauthorized());
+
+        MockHttpSession userSession = login(USER_EMAIL);
+        Csrf userCsrf = getCsrf(userSession);
+        mockMvc.perform(post(path)
+                        .session(userSession)
+                        .cookie(userCsrf.cookie())
+                        .header(userCsrf.headerName(), userCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isForbidden());
+
+        MockHttpSession technicianSession = login(TECH_EMAIL);
+        Csrf technicianCsrf = getCsrf(technicianSession);
+        mockMvc.perform(post(path)
+                        .session(technicianSession)
+                        .cookie(technicianCsrf.cookie())
+                        .header(technicianCsrf.headerName(), technicianCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isServiceUnavailable());
+
+        MockHttpSession adminSession = login(ADMIN_EMAIL);
+        Csrf adminCsrf = getCsrf(adminSession);
+        mockMvc.perform(post(path)
+                        .session(adminSession)
+                        .cookie(adminCsrf.cookie())
+                        .header(adminCsrf.headerName(), adminCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(requestBody))
+                .andExpect(status().isServiceUnavailable());
+    }
+
+    @Test
     void userCanSeeOnlyOwnTicketsCannotSpoofCreatorAndCannotChangeStatus() throws Exception {
         MockHttpSession session = login(USER_EMAIL);
         mockMvc.perform(get("/api/tickets").session(session))
