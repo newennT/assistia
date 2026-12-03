@@ -74,6 +74,23 @@ public class TicketService {
         return ticketRepository.searchDiagnosticTickets(query.trim(), category, creatorId, PageRequest.of(0, limit));
     }
 
+    public List<Ticket> searchSimilarDiagnosticTickets(
+            String query, TicketCategory category, Long excludedTicketId, int limit) {
+        if (query == null || query.isBlank() || query.length() > 200) {
+            throw new IllegalArgumentException("Requête de recherche invalide.");
+        }
+        requireId(excludedTicketId, "ticket à exclure");
+        if (limit < 1 || limit > MAX_DIAGNOSTIC_SEARCH_RESULTS) {
+            throw new IllegalArgumentException("Limite de recherche invalide.");
+        }
+        return ticketRepository.searchSimilarDiagnosticTickets(
+                query.trim(),
+                category,
+                excludedTicketId,
+                List.of(TicketStatus.RESOLVED, TicketStatus.CLOSED),
+                PageRequest.of(0, limit));
+    }
+
     public List<Ticket> findByCreator(Long creatorId, TicketStatus status, TicketPriority priority) {
         requireId(creatorId, "créateur");
         if (status != null && priority != null) {

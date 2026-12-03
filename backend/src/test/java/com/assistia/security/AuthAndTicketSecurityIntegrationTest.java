@@ -8,6 +8,9 @@ import com.assistia.entity.User;
 import com.assistia.entity.UserRole;
 import com.assistia.repository.TicketRepository;
 import com.assistia.repository.UserRepository;
+import com.assistia.service.DiagnosticGenerationProvider;
+import com.assistia.service.DiagnosticToolExecutor;
+import com.assistia.service.GeneratedDiagnostic;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
@@ -22,10 +25,14 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,6 +66,9 @@ class AuthAndTicketSecurityIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @MockitoBean
+    private DiagnosticGenerationProvider diagnosticGenerationProvider;
 
     private Long userId;
     private Long otherUserId;
@@ -315,6 +325,53 @@ class AuthAndTicketSecurityIntegrationTest {
     }
 
     @Test
+    void diagnosticsRequireTechnicianOrAdminAndCsrf() throws Exception {
+        String path = "/api/diagnostics";
+        String body = "{\"ticketId\":" + ticketForUser + ",\"question\":\"VPN error\"}";
+        MockHttpSession userSession = login(USER_EMAIL);
+        Csrf userCsrf = getCsrf(userSession);
+        mockMvc.perform(post(path)
+                        .session(userSession)
+                        .cookie(userCsrf.cookie())
+                        .header(userCsrf.headerName(), userCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(diagnosticGenerationProvider);
+
+        MockHttpSession technicianSession = login(TECH_EMAIL);
+        mockMvc.perform(post(path)
+                        .session(technicianSession)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+        Csrf technicianCsrf = getCsrf(technicianSession);
+        when(diagnosticGenerationProvider.generate(anyString(), any(), any(), any()))
+                .thenAnswer(invocation -> diagnostic(
+                        invocation.<DiagnosticToolExecutor.Session>getArgument(2).initialTicket().sourceId()));
+        mockMvc.perform(post(path)
+                        .session(technicianSession)
+                        .cookie(technicianCsrf.cookie())
+                        .header(technicianCsrf.headerName(), technicianCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ticketId").value(ticketForUser))
+                .andExpect(jsonPath("$.technicalChecksPerformed").value(false));
+
+        MockHttpSession adminSession = login(ADMIN_EMAIL);
+        Csrf adminCsrf = getCsrf(adminSession);
+        mockMvc.perform(post(path)
+                        .session(adminSession)
+                        .cookie(adminCsrf.cookie())
+                        .header(adminCsrf.headerName(), adminCsrf.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isOk());
+        verify(diagnosticGenerationProvider, times(2)).generate(anyString(), any(), any(), any());
+    }
+
+    @Test
     void userCanSeeOnlyOwnTicketsCannotSpoofCreatorAndCannotChangeStatus() throws Exception {
         MockHttpSession session = login(USER_EMAIL);
         mockMvc.perform(get("/api/tickets").session(session))
@@ -460,6 +517,24 @@ class AuthAndTicketSecurityIntegrationTest {
                 TicketCategory.GENERAL,
                 creator,
                 null));
+    }
+
+    private GeneratedDiagnostic diagnostic(String sourceId) {
+        return new GeneratedDiagnostic(
+                "The VPN connection fails.",
+                java.util.List.of(new GeneratedDiagnostic.Fact(
+                        "The ticket reports a VPN failure.", java.util.List.of(sourceId))),
+                java.util.List.of(),
+                java.util.List.of(new GeneratedDiagnostic.DiagnosticStep(
+                        1,
+                        "Collect the exact error",
+                        "Obtain the complete VPN error.",
+                        "The exact error is recorded.",
+                        "The error helps select a safe next step.",
+                        "Share the result with the technician.",
+                        java.util.List.of(sourceId))),
+                java.util.List.of("Exact VPN error"),
+                java.util.List.of());
     }
 
     private MockHttpSession login(String email) throws Exception {

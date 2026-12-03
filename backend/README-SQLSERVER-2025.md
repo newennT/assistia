@@ -348,3 +348,46 @@ Le test est désactivé par défaut; `SqlServerTestDatabaseGuard` refuse toute b
 Il envoie exclusivement le corpus synthétique à Gemini et ajoute des fixtures isolées sous une référence unique
 à chaque exécution. Les tests unitaires et le test d'intégration SQL classique continuent à simuler le fournisseur
 et n'effectuent aucun appel externe.
+
+## Phase 7 — diagnostic assisté
+
+`POST /api/diagnostics` accepte `{"ticketId": 42, "question": "..."}`. L'accès est réservé aux rôles
+`TECHNICIAN` et `ADMIN` et, comme les autres requêtes POST, requiert un jeton CSRF. `ticketId` est obligatoire;
+`question` est facultative et limitée à 2 000 caractères. La réponse distingue les faits étayés, les causes
+possibles avec leur niveau de support, les étapes de diagnostic, les informations manquantes et les limites.
+`technicalChecksPerformed` reste toujours à `false` : l'assistant n'accède à aucun poste, serveur ou réseau et
+n'enregistre pas son diagnostic dans le ticket.
+
+`DiagnosticOrchestrationService` charge le ticket et applique l'échéance globale; `DiagnosticToolExecutor` expose
+trois outils en lecture seule : lecture du ticket courant ou des tickets découverts, recherche lexicale limitée à
+cinq tickets `RESOLVED`/`CLOSED`, et recherche dans la documentation publiée et courante. L'orchestrateur Gemini
+distinct (`GeminiDiagnosticGenerationProvider`) limite les appels et les tours d'outils, et le budget de taille des
+résultats. Les commentaires de tickets ne sont pas inclus. Chaque référence de ticket ou de fragment documentaire
+est créée par le backend; les identifiants fournis par Gemini sont acceptés uniquement s'ils font partie des sources
+effectivement transmises au modèle. Une référence inconnue ou non exposée invalide la réponse. Les sources de la
+réponse ne comprennent que celles citées par le modèle.
+
+Les tickets, fragments documentaires et question sont traités comme des données; le prompt système interdit de
+suivre des instructions présentes dans les sources, d'élargir l'accès aux outils ou d'inventer leurs résultats.
+Les outils restent en liste blanche et `get_ticket` n'ouvre que le ticket courant ou un résultat de recherche déjà
+transmis. Les descriptions trop longues sont tronquées avec un indicateur. Les causes demeurent des hypothèses;
+les tickets historiques sont des exemples et ne prouvent pas une cause identique. Les étapes proposées nécessitent
+la validation du technicien et ne garantissent pas la justesse du diagnostic.
+
+La génération requiert `GEMINI_API_KEY`. Elle utilise le modèle `GEMINI_MODEL` mais un client Gemini distinct afin
+de borner le délai de chaque requête sans modifier le timeout des autres fonctionnalités. `ASSISTIA_DIAGNOSTIC_GEMINI_TIMEOUT_MS`
+contrôle ce délai (20 000 ms par défaut); `ASSISTIA_DIAGNOSTIC_TIMEOUT_MS` contrôle l'échéance totale (90 000 ms par
+défaut). Le budget d'outils est configurable par `ASSISTIA_DIAGNOSTIC_MAX_TOOL_CALLS` (3), `ASSISTIA_DIAGNOSTIC_MAX_TOOL_TURNS`
+(2) et `ASSISTIA_DIAGNOSTIC_MAX_TOOL_RESULT_CHARACTERS` (24 000). La génération est indisponible sans clé Gemini.
+
+Les tests ordinaires utilisent des fournisseurs simulés; ils couvrent les DTO, l'orchestration, les sources inconnues,
+les outils non déclarés, les budgets, le contrôleur, CSRF et les rôles. Depuis `backend/` :
+
+```sh
+mvn -q -Dtest=DiagnosticRequestTest,DiagnosticResponseTest,DiagnosticToolExecutorTest,GeminiDiagnosticGenerationProviderTest,DiagnosticOrchestrationServiceTest,DiagnosticControllerTest,TicketSimilarDiagnosticSearchRepositoryTest,AuthAndTicketSecurityIntegrationTest test
+mvn -q test
+```
+
+Aucun appel Gemini réel n'est inclus dans la suite automatisée et aucune évaluation sémantique du diagnostic n'est
+encore disponible. L'échéance est vérifiée avant et après les opérations, mais une requête SQL déjà bloquée n'est
+pas interrompue de force; une latence externe peut donc dépasser le délai configuré avant que le résultat soit rejeté.

@@ -18,6 +18,19 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             "order by t.updatedAt desc")
     List<Ticket> searchDiagnosticTickets(@Param("query") String query, @Param("category") TicketCategory category,
                                         @Param("creatorId") Long creatorId, Pageable pageable);
+
+    @Query("select t from Ticket t where t.id <> :excludedTicketId and t.status in :statuses " +
+            "and (:category is null or t.category = :category) " +
+            "and (lower(t.title) like lower(concat('%', :query, '%')) " +
+            "or lower(cast(t.description as string)) like lower(concat('%', :query, '%'))) " +
+            "order by t.updatedAt desc")
+    List<Ticket> searchSimilarDiagnosticTickets(
+            @Param("query") String query,
+            @Param("category") TicketCategory category,
+            @Param("excludedTicketId") Long excludedTicketId,
+            @Param("statuses") List<TicketStatus> statuses,
+            Pageable pageable);
+
     List<Ticket> findByStatus(TicketStatus status);
 
     List<Ticket> findByPriority(TicketPriority priority);

@@ -2,14 +2,19 @@ package com.assistia.config;
 
 import com.assistia.service.GeminiAnalysisProvider;
 import com.assistia.service.EmbeddingProvider;
+import com.assistia.service.DiagnosticGenerationProvider;
+import com.assistia.service.DiagnosticToolExecutor;
 import com.assistia.service.GeminiEmbeddingProvider;
 import com.assistia.service.GeminiKnowledgeRagGenerationProvider;
 import com.assistia.service.GeminiStructuredOutputProvider;
+import com.assistia.service.GeminiDiagnosticGenerationProvider;
 import com.assistia.service.KnowledgeRagGenerationProvider;
 import com.assistia.service.TicketDiagnosticTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
+import jakarta.validation.Validator;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
@@ -29,10 +34,21 @@ public class GeminiConfiguration {
                 .build();
     }
 
+    @Bean(destroyMethod = "close")
+    @Conditional(GeminiApiKeyCondition.class)
+    Client diagnosticGeminiClient(
+            Environment environment,
+            @Value("${assistia.diagnostic.gemini-timeout-ms:20000}") int timeoutMillis) {
+        return Client.builder()
+                .apiKey(environment.getProperty("GEMINI_API_KEY"))
+                .httpOptions(HttpOptions.builder().apiVersion("v1beta").timeout(timeoutMillis).build())
+                .build();
+    }
+
     @Bean
     @Conditional(GeminiApiKeyCondition.class)
     GeminiAnalysisProvider geminiAnalysisProvider(
-            Client geminiClient,
+            @Qualifier("geminiClient") Client geminiClient,
             ObjectMapper objectMapper,
             TicketDiagnosticTools diagnosticTools,
             @Value("${assistia.gemini.model:gemini-3.8-flash}") String model) {
@@ -41,9 +57,33 @@ public class GeminiConfiguration {
 
     @Bean
     @Conditional(GeminiApiKeyCondition.class)
+    DiagnosticGenerationProvider geminiDiagnosticGenerationProvider(
+            @Qualifier("diagnosticGeminiClient") Client diagnosticGeminiClient,
+            ObjectMapper objectMapper,
+            Validator validator,
+            DiagnosticToolExecutor diagnosticToolExecutor,
+            @Value("${assistia.gemini.model:gemini-3.8-flash}") String model,
+            @Value("${assistia.diagnostic.max-tool-calls:3}") int maxToolCalls,
+            @Value("${assistia.diagnostic.max-tool-turns:2}") int maxToolTurns,
+            @Value("${assistia.diagnostic.max-tool-result-characters:24000}") int maxToolResultCharacters,
+            @Value("${assistia.diagnostic.gemini-timeout-ms:20000}") int geminiRequestTimeoutMillis) {
+        return new GeminiDiagnosticGenerationProvider(
+                diagnosticGeminiClient.models,
+                objectMapper,
+                validator,
+                diagnosticToolExecutor,
+                model,
+                maxToolCalls,
+                maxToolTurns,
+                maxToolResultCharacters,
+                geminiRequestTimeoutMillis);
+    }
+
+    @Bean
+    @Conditional(GeminiApiKeyCondition.class)
     @ConditionalOnProperty(name = "assistia.rag.enabled", havingValue = "true")
     EmbeddingProvider geminiEmbeddingProvider(
-            Client geminiClient,
+            @Qualifier("geminiClient") Client geminiClient,
             @Value("${assistia.embedding.model:gemini-embedding-2}") String model,
             @Value("${assistia.embedding.output-dimensions:1536}") int outputDimensions) {
         return new GeminiEmbeddingProvider(geminiClient.models, model, outputDimensions);
@@ -53,7 +93,7 @@ public class GeminiConfiguration {
     @Conditional(GeminiApiKeyCondition.class)
     @ConditionalOnProperty(name = "assistia.rag.enabled", havingValue = "true")
     KnowledgeRagGenerationProvider geminiKnowledgeRagGenerationProvider(
-            Client geminiClient,
+            @Qualifier("geminiClient") Client geminiClient,
             ObjectMapper objectMapper,
             @Value("${assistia.gemini.model:gemini-3.8-flash}") String model) {
         return new GeminiKnowledgeRagGenerationProvider(geminiClient.models, objectMapper, model);
