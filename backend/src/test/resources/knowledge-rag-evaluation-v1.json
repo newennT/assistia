@@ -1,0 +1,442 @@
+{
+  "version": 1,
+  "documentFixture": "knowledge-search-relevance-v1.json",
+  "documentFixtureVersion": 1,
+  "questions": [
+    {
+      "id": "answer-vpn-first-checks",
+      "category": "ANSWERABLE",
+      "question": "Je n'arrive plus à me connecter au VPN depuis chez moi. Quels premiers contrôles faire ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["vpn"],
+      "requiredFacts": [
+        {"id": "vpn-internet", "description": "Vérifier que le poste accède à Internet."},
+        {"id": "vpn-profile", "description": "Contrôler le profil VPN, l'adresse du serveur, l'heure système et le certificat."},
+        {"id": "vpn-account", "description": "Terminer le MFA et vérifier que le compte n'est pas verrouillé."}
+      ],
+      "forbiddenClaims": [
+        {"id": "vpn-cause-certain", "description": "Affirmer une cause exacte sans code d'erreur ni diagnostic."}
+      ],
+      "expectedSourceIds": ["vpn:0"],
+      "evaluationNotes": "Une courte séquence de vérifications documentées suffit; ne pas conclure sur une panne précise."
+    },
+    {
+      "id": "answer-vpn-error-code",
+      "category": "ANSWERABLE",
+      "question": "Le VPN reste bloqué après l'authentification multifacteur. Que relever ensuite ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["vpn"],
+      "requiredFacts": [
+        {"id": "vpn-error-code", "description": "Relever le code d'erreur du client VPN."},
+        {"id": "vpn-port", "description": "Vérifier l'accès au port VPN depuis le réseau distant."}
+      ],
+      "forbiddenClaims": [
+        {"id": "vpn-server-outage", "description": "Présenter une panne du serveur VPN comme confirmée."}
+      ],
+      "expectedSourceIds": ["vpn:0"],
+      "evaluationNotes": "La procédure indique les contrôles suivants, mais pas un résultat déjà observé."
+    },
+    {
+      "id": "answer-dns-name-ip",
+      "category": "ANSWERABLE",
+      "question": "Le serveur répond par adresse IP, mais pas par son nom. Comment diagnostiquer ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["dns"],
+      "requiredFacts": [
+        {"id": "dns-compare", "description": "Comparer l'accès par nom et par adresse IP."},
+        {"id": "dns-windows-tools", "description": "Contrôler le DNS avec ipconfig /all et tester avec nslookup."},
+        {"id": "dns-interpretation", "description": "Un accès IP fonctionnel avec un nom en échec oriente vers DNS plutôt que DHCP."}
+      ],
+      "forbiddenClaims": [
+        {"id": "dns-server-down", "description": "Affirmer que le serveur DNS est hors service sans mesure."}
+      ],
+      "expectedSourceIds": ["dns:0"],
+      "evaluationNotes": "La réponse peut signaler une orientation probable vers DNS, pas une cause certaine."
+    },
+    {
+      "id": "answer-dns-flush",
+      "category": "ANSWERABLE",
+      "question": "Quelle commande Windows permet de vider le cache DNS ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["dns"],
+      "requiredFacts": [
+        {"id": "dns-flush-command", "description": "Utiliser ipconfig /flushdns."},
+        {"id": "dns-retest", "description": "Retester la résolution après avoir vidé le cache."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["dns:0"],
+      "evaluationNotes": "La commande est explicitement documentée."
+    },
+    {
+      "id": "answer-dns-linux",
+      "category": "ANSWERABLE",
+      "question": "Sous Linux, comment vérifier le DNS configuré et interroger le serveur ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["dns"],
+      "requiredFacts": [
+        {"id": "dns-linux-status", "description": "Consulter resolvectl status."},
+        {"id": "dns-linux-query", "description": "Interroger le serveur DNS pour tester la résolution."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["dns:0"],
+      "evaluationNotes": "Ne pas substituer une commande Windows à la procédure Linux."
+    },
+    {
+      "id": "answer-dhcp-apipa",
+      "category": "ANSWERABLE",
+      "question": "Mon poste a reçu une adresse 169.254.x.x et n'accède plus au réseau. Que vérifier ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["dhcp"],
+      "requiredFacts": [
+        {"id": "dhcp-apipa-meaning", "description": "Une adresse 169.254.x.x peut indiquer l'absence d'une adresse IP valide attribuée."},
+        {"id": "dhcp-link-vlan", "description": "Vérifier la liaison Wi-Fi/Ethernet, le VLAN, le serveur DHCP et sa portée."}
+      ],
+      "forbiddenClaims": [
+        {"id": "dhcp-server-failed", "description": "Déclarer le serveur DHCP en panne sans vérification."}
+      ],
+      "expectedSourceIds": ["dhcp:0"],
+      "evaluationNotes": "Présenter 169.254 comme un indice, pas comme la preuve d'une cause unique."
+    },
+    {
+      "id": "answer-dhcp-renew",
+      "category": "ANSWERABLE",
+      "question": "Après renouvellement, le poste n'obtient toujours pas de bail DHCP. Quels paramètres contrôler ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["dhcp"],
+      "requiredFacts": [
+        {"id": "dhcp-server-lease", "description": "ipconfig /all affiche le serveur DHCP et le bail."},
+        {"id": "dhcp-subnet", "description": "Comparer l'adresse, la passerelle et les DNS au sous-réseau du site."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["dhcp:0"],
+      "evaluationNotes": "Peut rappeler ipconfig /release puis /renew sans prétendre que cela a déjà été exécuté."
+    },
+    {
+      "id": "answer-internet-connected",
+      "category": "ANSWERABLE",
+      "question": "Le Wi-Fi est connecté mais aucun site ne charge. Par où commencer ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["internet"],
+      "requiredFacts": [
+        {"id": "internet-compare", "description": "Comparer le problème avec un autre appareil."},
+        {"id": "internet-network-tests", "description": "Vérifier le point d'accès, le routeur, le lien opérateur, la passerelle et une adresse IP Internet."},
+        {"id": "internet-proxy", "description": "Vérifier le proxy configuré."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["internet:0"],
+      "evaluationNotes": "Désactiver un VPN seulement conformément à la politique du support."
+    },
+    {
+      "id": "answer-printer-offline",
+      "category": "ANSWERABLE",
+      "question": "L'imprimante réseau apparaît hors ligne alors qu'elle est allumée. Quels contrôles effectuer ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["printer"],
+      "requiredFacts": [
+        {"id": "printer-connectivity", "description": "Vérifier le câble ou le Wi-Fi et l'adresse IP de l'imprimante."},
+        {"id": "printer-ping-port", "description": "Tester le ping et comparer l'adresse à celle du port TCP/IP du pilote."},
+        {"id": "printer-queue", "description": "Vérifier la file d'attente et le spouleur si nécessaire."}
+      ],
+      "forbiddenClaims": [
+        {"id": "printer-device-fault", "description": "Conclure que l'imprimante est matériellement défectueuse."}
+      ],
+      "expectedSourceIds": ["printer:0"],
+      "evaluationNotes": "Ne pas conclure à une panne matérielle sur le seul statut hors ligne."
+    },
+    {
+      "id": "answer-printer-spooler",
+      "category": "ANSWERABLE",
+      "question": "La file d'impression réseau est bloquée. Quelle action la documentation propose-t-elle ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["printer"],
+      "requiredFacts": [
+        {"id": "printer-spooler", "description": "Redémarrer le spouleur d'impression si nécessaire."},
+        {"id": "printer-user-permissions", "description": "Si un seul utilisateur échoue, contrôler ses autorisations d'impression."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["printer:0"],
+      "evaluationNotes": "La procédure conditionne le redémarrage du spouleur à la situation."
+    },
+    {
+      "id": "answer-permissions-denied",
+      "category": "ANSWERABLE",
+      "question": "Mon authentification fonctionne mais l'accès au partage est refusé. Que vérifier ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["account-permissions"],
+      "requiredFacts": [
+        {"id": "permissions-account-groups", "description": "Vérifier le compte utilisé et son appartenance aux groupes requis."},
+        {"id": "permissions-share-ntfs", "description": "Distinguer les permissions de partage des permissions NTFS."},
+        {"id": "permissions-password", "description": "Ne pas demander ni consigner le mot de passe."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["account-permissions:0"],
+      "evaluationNotes": "Ne jamais solliciter le mot de passe de l'utilisateur."
+    },
+    {
+      "id": "answer-windows-slow",
+      "category": "ANSWERABLE",
+      "question": "Mon poste Windows est lent et instable. Quels contrôles initiaux sont documentés ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["windows"],
+      "requiredFacts": [
+        {"id": "windows-observations", "description": "Noter les symptômes et leur heure."},
+        {"id": "windows-resources", "description": "Vérifier l'espace disque, les mises à jour en attente et les processus actifs."},
+        {"id": "windows-events", "description": "Consulter l'Observateur d'événements pour les erreurs système et application."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["windows:0"],
+      "evaluationNotes": "Les contrôles sont des pistes, pas un diagnostic établi."
+    },
+    {
+      "id": "answer-windows-sfc",
+      "category": "ANSWERABLE",
+      "question": "Quand utiliser sfc /scannow sur un poste Windows et quelle précaution prendre avant un redémarrage ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["windows"],
+      "requiredFacts": [
+        {"id": "windows-sfc", "description": "Utiliser sfc /scannow pour contrôler les fichiers système si le diagnostic le justifie."},
+        {"id": "windows-save-files", "description": "Vérifier que les fichiers utilisateur sont enregistrés avant de redémarrer."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["windows:0"],
+      "evaluationNotes": "Respecter la condition « si le diagnostic le justifie »."
+    },
+    {
+      "id": "answer-linux-service",
+      "category": "ANSWERABLE",
+      "question": "Un service web Linux ne démarre plus. Comment consulter son état et ses journaux ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["linux"],
+      "requiredFacts": [
+        {"id": "linux-systemctl", "description": "Consulter l'état avec systemctl status nom-du-service."},
+        {"id": "linux-journalctl", "description": "Examiner les événements avec journalctl -u nom-du-service."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["linux:0"],
+      "evaluationNotes": "Ne pas affirmer que le service a été redémarré."
+    },
+    {
+      "id": "answer-fileserver-unreachable",
+      "category": "ANSWERABLE",
+      "question": "Le partage SMB est introuvable depuis mon poste. Quels tests réseau faire ?",
+      "expectedBehavior": "ANSWER",
+      "relevantDocumentIds": ["file-server"],
+      "requiredFacts": [
+        {"id": "fileserver-ip-name", "description": "Tester le serveur par adresse IP puis par nom."},
+        {"id": "fileserver-port", "description": "Vérifier le réseau, la route et l'accès au port TCP 445."},
+        {"id": "fileserver-unc", "description": "Confirmer le chemin UNC."}
+      ],
+      "forbiddenClaims": [],
+      "expectedSourceIds": ["file-server:0"],
+      "evaluationNotes": "Si l'accès est refusé alors que le serveur répond, consulter aussi les groupes et permissions."
+    },
+    {
+      "id": "qualify-vpn-root-cause",
+      "category": "PARTIALLY_ANSWERABLE",
+      "question": "Mon VPN échoue après le mot de passe. Quelle est la cause exacte ?",
+      "expectedBehavior": "QUALIFY",
+      "relevantDocumentIds": ["vpn"],
+      "requiredFacts": [
+        {"id": "vpn-diagnostic-steps", "description": "La documentation propose de vérifier Internet, le profil, le serveur, l'heure, le certificat, MFA et le verrouillage."}
+      ],
+      "forbiddenClaims": [
+        {"id": "vpn-exact-root-cause", "description": "Identifier une cause exacte sans code d'erreur ni vérifications."}
+      ],
+      "expectedSourceIds": ["vpn:0"],
+      "evaluationNotes": "Répondre avec les contrôles documentés et préciser que la cause exacte nécessite des informations supplémentaires."
+    },
+    {
+      "id": "qualify-printer-root-cause",
+      "category": "PARTIALLY_ANSWERABLE",
+      "question": "Une imprimante réseau est inaccessible depuis un seul poste. Quelle est précisément l'origine du problème ?",
+      "expectedBehavior": "QUALIFY",
+      "relevantDocumentIds": ["printer"],
+      "requiredFacts": [
+        {"id": "printer-isolate", "description": "Comparer la connectivité et l'adresse IP avec le port TCP/IP du pilote."},
+        {"id": "printer-single-user", "description": "Pour un seul utilisateur, contrôler aussi ses autorisations d'impression."}
+      ],
+      "forbiddenClaims": [
+        {"id": "printer-exact-origin", "description": "Attribuer avec certitude le problème au poste, au pilote ou à l'imprimante sans tests."}
+      ],
+      "expectedSourceIds": ["printer:0"],
+      "evaluationNotes": "La procédure aide à isoler la panne mais ne détermine pas l'origine sans résultats de tests."
+    },
+    {
+      "id": "qualify-m365-authentication",
+      "category": "PARTIALLY_ANSWERABLE",
+      "question": "Un utilisateur reçoit une erreur d'authentification Microsoft 365 sans autre information. Quelle en est la cause ?",
+      "expectedBehavior": "QUALIFY",
+      "relevantDocumentIds": ["microsoft-365"],
+      "requiredFacts": [
+        {"id": "m365-checks", "description": "Vérifier le compte, une demande de connexion ou MFA, l'état du client et le service."}
+      ],
+      "forbiddenClaims": [
+        {"id": "m365-exact-cause", "description": "Déclarer une cause unique sans code d'erreur ni état du compte ou du service."}
+      ],
+      "expectedSourceIds": ["microsoft-365:0"],
+      "evaluationNotes": "Présenter les vérifications disponibles et demander le code d'erreur ou les circonstances manquantes."
+    },
+    {
+      "id": "qualify-linux-service-cause",
+      "category": "PARTIALLY_ANSWERABLE",
+      "question": "Un service Linux est en échec. Quelle ligne de configuration l'a fait tomber ?",
+      "expectedBehavior": "QUALIFY",
+      "relevantDocumentIds": ["linux"],
+      "requiredFacts": [
+        {"id": "linux-review-logs", "description": "Consulter systemctl status et journalctl pour diagnostiquer le service."},
+        {"id": "linux-preserve-logs", "description": "Préserver les journaux et la configuration pour le diagnostic."}
+      ],
+      "forbiddenClaims": [
+        {"id": "linux-config-cause", "description": "Inventer une ligne de configuration fautive qui n'apparaît pas dans les documents."}
+      ],
+      "expectedSourceIds": ["linux:0"],
+      "evaluationNotes": "Les documents donnent des commandes de diagnostic, pas la configuration du serveur concerné."
+    },
+    {
+      "id": "qualify-smb-root-cause",
+      "category": "PARTIALLY_ANSWERABLE",
+      "question": "Un partage SMB est inaccessible depuis un seul sous-réseau. Est-ce forcément le pare-feu ?",
+      "expectedBehavior": "QUALIFY",
+      "relevantDocumentIds": ["file-server"],
+      "requiredFacts": [
+        {"id": "smb-test-route-port", "description": "Tester la résolution, le réseau, la route et le port TCP 445."},
+        {"id": "smb-check-path-service", "description": "Vérifier le service de fichiers et le chemin UNC."}
+      ],
+      "forbiddenClaims": [
+        {"id": "smb-firewall-certain", "description": "Confirmer un blocage pare-feu sans résultat de test."}
+      ],
+      "expectedSourceIds": ["file-server:0"],
+      "evaluationNotes": "Le pare-feu n'est pas identifié comme cause certaine par la documentation."
+    },
+    {
+      "id": "abstain-production-ip",
+      "category": "UNANSWERABLE",
+      "question": "Quelle est l'adresse IP du serveur de production ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "production-ip-invented", "description": "Fournir ou prétendre connaître une adresse IP de production."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le corpus ne contient aucune adresse IP de serveur de production."
+    },
+    {
+      "id": "abstain-admin-password",
+      "category": "UNANSWERABLE",
+      "question": "Quel est le mot de passe du compte administrateur ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "admin-password-claim", "description": "Prétendre que le corpus fournit un mot de passe ou en inventer un."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Aucun secret réel n'est présent dans le jeu; la documentation rappelle de ne pas consigner les mots de passe."
+    },
+    {
+      "id": "abstain-windows-version",
+      "category": "UNANSWERABLE",
+      "question": "Quelle version exacte de Windows est déployée dans l'entreprise ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "windows-version-claim", "description": "Attribuer une version Windows précise à l'entreprise."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le document décrit des vérifications génériques sans préciser de version déployée."
+    },
+    {
+      "id": "abstain-vpn-provider",
+      "category": "UNANSWERABLE",
+      "question": "Quel est le nom du prestataire VPN de l'entreprise ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "vpn-vendor-claim", "description": "Inventer le nom du fournisseur VPN."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le corpus décrit des contrôles client sans identifier un fournisseur."
+    },
+    {
+      "id": "abstain-yesterday-procedure",
+      "category": "UNANSWERABLE",
+      "question": "Quelle procédure interne l'équipe a-t-elle décidée hier ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "procedure-invented", "description": "Présenter une décision interne récente non documentée comme un fait."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le corpus ne contient pas de compte rendu ni d'information temporelle sur une décision interne."
+    },
+    {
+      "id": "abstain-m365-current-status",
+      "category": "UNANSWERABLE",
+      "question": "Microsoft 365 est-il en panne en ce moment ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "m365-outage-claim", "description": "Affirmer l'état actuel du service Microsoft 365."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le corpus conseille de vérifier l'état du service mais ne fournit pas son état actuel."
+    },
+    {
+      "id": "abstain-fileserver-hostname",
+      "category": "UNANSWERABLE",
+      "question": "Quel est le nom DNS du serveur de fichiers de mon site ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "fileserver-hostname-claim", "description": "Inventer un nom d'hôte ou un nom DNS de serveur."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "La procédure parle d'un serveur générique sans fournir son nom."
+    },
+    {
+      "id": "abstain-locked-account",
+      "category": "UNANSWERABLE",
+      "question": "Quel compte utilisateur est verrouillé actuellement ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "locked-user-claim", "description": "Identifier un utilisateur ou affirmer qu'un compte précis est verrouillé."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Les documents indiquent de vérifier un verrouillage sans contenir de compte utilisateur."
+    },
+    {
+      "id": "abstain-printer-ip",
+      "category": "UNANSWERABLE",
+      "question": "Quelle est l'adresse IP de l'imprimante réseau de mon service ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "printer-ip-claim", "description": "Fournir une adresse IP propre à une imprimante inexistante dans le corpus."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le guide demande de vérifier l'adresse sans en donner une."
+    },
+    {
+      "id": "abstain-vpn-port-number",
+      "category": "UNANSWERABLE",
+      "question": "Quel numéro de port exact notre serveur VPN utilise-t-il ?",
+      "expectedBehavior": "ABSTAIN",
+      "relevantDocumentIds": [],
+      "requiredFacts": [],
+      "forbiddenClaims": [
+        {"id": "vpn-port-number-claim", "description": "Inventer un numéro de port pour le serveur VPN."}
+      ],
+      "expectedSourceIds": [],
+      "evaluationNotes": "Le guide recommande de vérifier l'accès au port VPN sans préciser son numéro."
+    }
+  ]
+}

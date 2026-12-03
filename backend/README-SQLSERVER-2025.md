@@ -245,6 +245,89 @@ cd backend
 mvn -q -Dtest=KnowledgeAnswerContextBuilderTest,KnowledgeDocumentAnswerServiceTest,GeminiKnowledgeRagGenerationProviderTest,KnowledgeDocumentAnswerControllerTest,AuthAndTicketSecurityIntegrationTest test
 ```
 
+## Phase 6.2 — évaluation de la qualité des réponses RAG
+
+`src/test/resources/knowledge-rag-evaluation-v1.json` est un jeu de référence distinct du benchmark de recherche.
+Il réutilise explicitement le corpus synthétique versionné `knowledge-search-relevance-v1.json` au lieu de dupliquer
+les documents. Ses 30 questions sont réparties en 15 `ANSWERABLE`/`ANSWER`, 5
+`PARTIALLY_ANSWERABLE`/`QUALIFY` et 10 `UNANSWERABLE`/`ABSTAIN`. Chaque question définit les documents pertinents,
+les faits à vérifier, les affirmations interdites, les sources attendues sous la forme stable `documentId:position`
+et des notes d'évaluation. Les fixtures ne contiennent ni secrets réels ni données personnelles.
+
+Les tests déterministes vérifient le format, les identifiants, les catégories et références cohérentes. Les métriques
+séparent les axes et ne comparent pas les formulations par égalité de chaînes :
+
+- **Déterministes** : exactitude du comportement ANSWER/QUALIFY/ABSTAIN, taux de réponses lorsque la doc suffit,
+  abstentions injustifiées, réponses excessives lorsque la doc est partielle ou absente, abstentions correctes,
+  précision/rappel des sources attendues et validité technique des identifiants du modèle par rapport au contexte.
+- **Annotation humaine** : pertinence (pertinent/partiel/hors sujet, pondérée 1/0,5/0), soutien des affirmations
+  factuelles, étiquetage des hypothèses, soutien sémantique de chaque source citée, couverture sémantique des faits
+  requis et occurrences d'affirmations interdites. Ces métriques sont absentes tant que les réponses ne sont pas
+  annotées; les notes et éléments de preuve accompagnent les jugements.
+
+Le rapport brut contient la version des jeux, la date, le modèle, le statut complet/partiel, les métriques par
+catégorie, les contextes synthétiques transmis, les réponses, les sources et les erreurs par question. Aucun score
+global opaque n'est calculé. Une comparaison optionnelle avec un rapport précédent calcule les deltas par catégorie
+et au total uniquement lorsque les deux exécutions sont complètes; elle refuse un rapport de base utilisant un
+autre jeu ou une autre version de corpus.
+
+L'évaluateur Gemini n'est volontairement pas utilisé : le même modèle jugeant ses propres réponses ne constitue
+pas une référence indépendante et ses notes nécessiteraient une calibration humaine. La pertinence, la fidélité et
+le soutien sémantique des citations restent donc des jugements humains explicites. La validation technique des
+identifiants de sources par le backend reste indépendante.
+
+### Tests sans services externes
+
+```sh
+cd backend
+mvn -q -Dtest=KnowledgeRagEvaluationDatasetTest,KnowledgeRagEvaluationMetricsTest,KnowledgeRagHumanReviewTest test
+```
+
+Le test de revue humaine est opt-in et nécessite les chemins vers un rapport brut et un fichier d'annotations
+correspondant au même `runId` :
+
+```sh
+ASSISTIA_RAG_HUMAN_REVIEW=true \
+ASSISTIA_RAG_EVALUATION_REPORT=target/rag-evaluation/run.json \
+ASSISTIA_RAG_EVALUATION_ANNOTATIONS=target/rag-evaluation/annotations.json \
+mvn -q -Dtest=KnowledgeRagHumanReviewTest test
+```
+
+Le format est illustré par `src/test/resources/knowledge-rag-human-review-template-v1.json`. Pour chaque question
+annotée, renseigner la pertinence, les affirmations extraites et leur preuve, chaque source émise, les identifiants
+des faits couverts, les affirmations interdites observées et une justification. Chaque source émise doit être
+évaluée; les références de faits et d'affirmations doivent appartenir au jeu. Le rapport d'annotation agrège les
+résultats par catégorie et dans leur ensemble sans relancer le modèle.
+
+### Évaluation réelle opt-in
+
+L'évaluation réelle réindexe le corpus synthétique sous une référence SQL unique et limite la recherche à cette
+référence. Elle utilise ensuite l'embedding, la génération Gemini et l'orchestration RAG réellement configurés.
+Elle requiert SQL Server 2025 et la base isolée `AssistIAV6Test` comme les tests SQL Server précédents, ainsi que
+`GEMINI_API_KEY`. Elle est désactivée par défaut; elle peut effectuer jusqu'à 10 appels d'embedding documentaire,
+30 embeddings de question et 30 générations. Les quotas, coûts et modalités de traitement des données doivent
+être vérifiés avant exécution.
+
+```sh
+cd backend
+ASSISTIA_SQLSERVER_V6_TESTS=true \
+ASSISTIA_GEMINI_RAG_EVAL=true \
+ASSISTIA_RAG_EVALUATION_REPORT=target/rag-evaluation/run.json \
+mvn -q -Dtest=KnowledgeRagAnswerEvaluationSqlServerTest test
+```
+
+Configurer également `ASSISTIA_SQLSERVER_V6_TEST_URL`, `ASSISTIA_SQLSERVER_V6_TEST_USERNAME` et
+`ASSISTIA_SQLSERVER_V6_TEST_PASSWORD` selon la procédure SQL Server ci-dessus. Sans `ASSISTIA_RAG_EVALUATION_REPORT`,
+le test écrit un rapport horodaté sous `target/rag-evaluation/`. Pour calculer les deltas par rapport à une exécution
+antérieure de la même version des jeux, définir `ASSISTIA_RAG_EVALUATION_BASELINE` vers son rapport JSON. Une
+exécution incomplète reste signalée `PARTIAL` avec les erreurs par question; elle ne constitue pas un résultat
+qualitatif valide.
+
+La suite ordinaire ne contacte jamais Gemini ni SQL Server. Les résultats d'une exécution réelle doivent être
+publiés avec leur rapport et leurs annotations; aucun résultat réel de génération n'est encore revendiqué par cette
+documentation. Le jeu reste synthétique et rédigé avec son corpus, et les annotations humaines peuvent diverger.
+Les métriques déterministes ne prouvent ni la fidélité sémantique, ni la qualité sur des tickets opérationnels.
+
 Pour répéter le benchmark, disposer de SQL Server 2025 et d'une base de test dédiée `AssistIAV6Test`, puis charger
 les variables locales `GEMINI_API_KEY` et `SPRING_DATASOURCE_PASSWORD` sans les afficher. Exécuter depuis `backend/` :
 

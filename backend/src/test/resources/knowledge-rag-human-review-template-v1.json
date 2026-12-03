@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "runId": "<runId from the generated evaluation report>",
+  "assessments": [
+    {
+      "questionId": "<questionId from the generated evaluation report>",
+      "answerRelevance": "RELEVANT",
+      "claims": [
+        {
+          "text": "<short factual statement from the answer>",
+          "kind": "DOCUMENTED_FACT",
+          "support": "SUPPORTED",
+          "evidence": "<sourceId and supporting fragment evidence>"
+        },
+        {
+          "text": "<optional diagnostic suggestion from the answer>",
+          "kind": "DIAGNOSTIC_HYPOTHESIS",
+          "support": "HYPOTHESIS_LABELED",
+          "evidence": "<why the wording is or is not clearly marked as a hypothesis>"
+        }
+      ],
+      "citations": [
+        {
+          "sourceId": "<sourceId emitted by the backend>",
+          "supportsAnswer": true,
+          "justification": "<which answer claim the source supports>"
+        }
+      ],
+      "coveredRequiredFactIds": ["<required fact id>"],
+      "observedForbiddenClaimIds": [],
+      "notes": "<short rationale; compare answer and citation with the recorded context>"
+    }
+  ]
+}
