@@ -41,7 +41,7 @@ public class TicketAnalysisService {
             ObjectProvider<GeminiAnalysisProvider> providerProvider,
             ObjectMapper objectMapper,
             Validator validator,
-            @Value("${assistia.gemini.model:gemini-3.8-flash}") String model) {
+            @Value("${assistia.gemini.model}") String model) {
         this.ticketService = ticketService;
         this.persistenceService = persistenceService;
         this.providerProvider = providerProvider;

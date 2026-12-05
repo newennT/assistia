@@ -434,7 +434,9 @@ cd backend
 ASSISTIA_GEMINI_DIAGNOSTIC_EVAL=true mvn -q -Dtest=DiagnosticAgentEvaluationTest test
 ```
 
-Le mode opt-in exige `GEMINI_API_KEY`; `ASSISTIA_GEMINI_MODEL` permet de choisir le modèle. Le rapport JSON est écrit
+Le mode opt-in exige `GEMINI_API_KEY`. Le modèle suit `ASSISTIA_GEMINI_MODEL` comme surcharge explicite d'expérience,
+puis `GEMINI_MODEL` comme configuration applicative; sans aucune surcharge, la valeur applicative reste
+`gemini-3.6-flash`. Le modèle effectivement choisi est enregistré dans chaque rapport JSON. Le rapport est écrit
 dans `target/diagnostic-evaluation/` par défaut. `ASSISTIA_DIAGNOSTIC_EVALUATION_REPORT` peut définir un chemin
 alternatif. Les statuts sont `COMPLETE` si aucune erreur ni violation déterministe n'est relevée, `BLOCKED` si un
 contrôle déterministe échoue — notamment réponse invalide, outil requis manquant, outil à éviter demandé, mauvais

@@ -57,6 +57,7 @@ class DiagnosticAgentEvaluationTest {
     private static final int MAX_TOOL_CALLS = 3;
     private static final int MAX_TOOL_TURNS = 2;
     private static final int MAX_TOOL_RESULT_CHARACTERS = 24_000;
+    private static final String DEFAULT_MODEL = "gemini-3.6-flash";
 
     @Test
     void evaluatesDiagnosticAgentAgainstSyntheticReferenceSet() throws Exception {
@@ -76,7 +77,9 @@ class DiagnosticAgentEvaluationTest {
                                 document.id(), document.title()))
                         .toList()));
 
-        String model = System.getenv().getOrDefault("ASSISTIA_GEMINI_MODEL", "gemini-3.8-flash");
+        String model = resolveEvaluationModel(
+                System.getenv("ASSISTIA_GEMINI_MODEL"),
+                System.getenv("GEMINI_MODEL"));
         Client client = Client.builder()
                 .apiKey(apiKey)
                 .httpOptions(HttpOptions.builder().apiVersion("v1beta").timeout(20_000).build())
@@ -387,6 +390,16 @@ class DiagnosticAgentEvaluationTest {
                 path,
                 mapper.writerWithDefaultPrettyPrinter().writeValueAsString(report),
                 StandardCharsets.UTF_8);
+    }
+
+    static String resolveEvaluationModel(String explicitOverride, String applicationModel) {
+        if (explicitOverride != null && !explicitOverride.isBlank()) {
+            return explicitOverride.trim();
+        }
+        if (applicationModel != null && !applicationModel.isBlank()) {
+            return applicationModel.trim();
+        }
+        return DEFAULT_MODEL;
     }
 
     private record EvaluationRun(List<DiagnosticEvaluationMetrics.RawScenarioResult> rawResults) {
