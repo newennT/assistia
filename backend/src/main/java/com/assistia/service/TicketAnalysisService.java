@@ -31,6 +31,7 @@ public class TicketAnalysisService {
 
     private final TicketService ticketService;
     private final AIAnalysisPersistenceService persistenceService;
+    private final SqlServerIdempotencyLock idempotencyLock;
     private final ObjectProvider<GeminiAnalysisProvider> providerProvider;
     private final ObjectMapper objectMapper;
     private final Validator validator;
@@ -39,12 +40,14 @@ public class TicketAnalysisService {
     public TicketAnalysisService(
             TicketService ticketService,
             AIAnalysisPersistenceService persistenceService,
+            SqlServerIdempotencyLock idempotencyLock,
             ObjectProvider<GeminiAnalysisProvider> providerProvider,
             ObjectMapper objectMapper,
             Validator validator,
             @Value("${assistia.gemini.model:gemini-3.6-flash}") String model) {
         this.ticketService = ticketService;
         this.persistenceService = persistenceService;
+        this.idempotencyLock = idempotencyLock;
         this.providerProvider = providerProvider;
         this.objectMapper = objectMapper;
         this.validator = validator;
@@ -68,8 +71,15 @@ public class TicketAnalysisService {
             return response(existing.get());
         }
 
-        Ticket ticket = ticketService.getTicketById(ticketId);
-        return generateAndPersist(ticketId, ticket, null, null, integrationIdempotencyKey);
+        return idempotencyLock.withLock(ticketId, integrationIdempotencyKey, () -> {
+            java.util.Optional<AIAnalysis> lockedExisting =
+                    persistenceService.findIntegrationAnalysis(ticketId, integrationIdempotencyKey);
+            if (lockedExisting.isPresent()) {
+                return response(lockedExisting.get());
+            }
+            Ticket ticket = ticketService.getTicketById(ticketId);
+            return generateAndPersist(ticketId, ticket, null, null, integrationIdempotencyKey);
+        });
     }
 
     public TicketAnalysisResponse getIntegrationAnalysis(Long ticketId, Long analysisId) {

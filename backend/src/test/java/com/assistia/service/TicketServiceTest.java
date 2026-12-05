@@ -1,18 +1,24 @@
 package com.assistia.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.assistia.entity.OutboxEvent;
 import com.assistia.entity.Ticket;
 import com.assistia.entity.TicketCategory;
 import com.assistia.entity.TicketPriority;
 import com.assistia.entity.TicketStatus;
 import com.assistia.entity.User;
 import com.assistia.entity.UserRole;
+import com.assistia.repository.OutboxEventJpaRepository;
 import com.assistia.repository.TicketRepository;
 import com.assistia.repository.UserRepository;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
@@ -25,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @DataJpaTest
-@Import(TicketService.class)
+@Import({TicketService.class, OutboxEventService.class, TicketServiceTest.TestConfig.class})
 class TicketServiceTest {
 
     @Autowired
@@ -38,10 +44,16 @@ class TicketServiceTest {
     private UserRepository userRepository;
 
     @Autowired
+    private OutboxEventJpaRepository outboxEventRepository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     @Test
-    void createsAndRetrievesTicket() {
+    void createsTicketAndPersistsMinimalOutboxEventInSameTransaction() throws Exception {
         User creator = newUser("creator", UserRole.USER);
         userRepository.saveAndFlush(creator);
 
@@ -60,6 +72,21 @@ class TicketServiceTest {
         assertThat(retrieved.getStatus()).isEqualTo(TicketStatus.OPEN);
         assertThat(retrieved.getPriority()).isEqualTo(TicketPriority.HIGH);
         assertThat(retrieved.getCreatedAt()).isNotNull();
+        OutboxEvent event = outboxEventRepository.findAll().stream()
+                .filter(candidate -> candidate.getAggregateId().equals(created.getId()))
+                .findFirst()
+                .orElseThrow();
+        var payload = new ObjectMapper().readTree(event.getPayload());
+        assertThat(event.getId().toString()).isEqualTo(payload.get("eventId").asText());
+        assertThat(event.getEventType()).isEqualTo("ticket.created");
+        assertThat(event.getStatus().name()).isEqualTo("PENDING");
+        assertThat(payload.get("eventVersion").asInt()).isEqualTo(1);
+        assertThat(payload.get("data").get("ticketId").asLong()).isEqualTo(created.getId());
+        assertThat(payload.get("data").get("category").asText()).isEqualTo("VPN");
+        assertThat(payload.get("data").get("priority").asText()).isEqualTo("HIGH");
+        assertThat(payload.get("data").get("status").asText()).isEqualTo("OPEN");
+        assertThat(payload.get("data").has("title")).isFalse();
+        assertThat(payload.get("data").has("description")).isFalse();
     }
 
     @Test
@@ -167,6 +194,7 @@ class TicketServiceTest {
     void rollsBackTicketCreationWhenTheTransactionFails() {
         User creator = userRepository.saveAndFlush(newUser("creator", UserRole.USER));
         long ticketCountBefore = ticketRepository.count();
+        long eventCountBefore = outboxEventRepository.count();
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
@@ -182,6 +210,35 @@ class TicketServiceTest {
         })).isInstanceOf(IllegalStateException.class);
 
         assertThat(ticketRepository.count()).isEqualTo(ticketCountBefore);
+        assertThat(outboxEventRepository.count()).isEqualTo(eventCountBefore);
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void rollsBackTicketWhenOutboxInsertFails() {
+        User creator = userRepository.saveAndFlush(newUser("outbox-failure", UserRole.USER));
+        long ticketCountBefore = ticketRepository.count();
+        long eventCountBefore = outboxEventRepository.count();
+        jdbc.execute("""
+                ALTER TABLE outbox_events
+                ADD CONSTRAINT ck_test_outbox_insert_failure CHECK (event_type <> 'ticket.created')
+                """);
+
+        try {
+            assertThatThrownBy(() -> ticketService.createTicket(
+                    "Ticket annulé",
+                    "L'événement ne peut pas être enregistré.",
+                    TicketStatus.OPEN,
+                    TicketPriority.LOW,
+                    TicketCategory.GENERAL,
+                    creator.getId()))
+                    .isInstanceOf(RuntimeException.class);
+        } finally {
+            jdbc.execute("ALTER TABLE outbox_events DROP CONSTRAINT ck_test_outbox_insert_failure");
+        }
+
+        assertThat(ticketRepository.count()).isEqualTo(ticketCountBefore);
+        assertThat(outboxEventRepository.count()).isEqualTo(eventCountBefore);
     }
 
     private Ticket createTicket(User creator, TicketStatus status, TicketPriority priority) {
@@ -196,5 +253,13 @@ class TicketServiceTest {
 
     private User newUser(String prefix, UserRole role) {
         return new User(prefix + "-" + UUID.randomUUID() + "@assistia.local", "Test", prefix, role, "IT");
+    }
+
+    @TestConfiguration
+    static class TestConfig {
+        @Bean
+        ObjectMapper testObjectMapper() {
+            return new ObjectMapper();
+        }
     }
 }

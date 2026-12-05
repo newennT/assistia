@@ -7,6 +7,7 @@
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/entity/EntityModelTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/entity/KnowledgeDocumentV6SqlServerTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/entity/TicketRepositorySqlServerTest.java
+/home/newenn/projets/assistia/backend/src/test/java/com/assistia/repository/OutboxEventClaimSqlServerTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/repository/TicketSimilarDiagnosticSearchRepositoryTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/security/AuthAndTicketSecurityIntegrationTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/security/BootstrapCliContextTest.java
@@ -33,6 +34,7 @@
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/GeminiEmbeddingProviderTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/GeminiKnowledgeRagGenerationProviderTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/GeminiToolCallingTest.java
+/home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/IntegrationIdempotencySqlServerTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/KnowledgeAnswerContextBuilderTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/KnowledgeDocumentAnswerServiceTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/KnowledgeDocumentEmbeddingServiceTest.java
@@ -54,6 +56,8 @@
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/KnowledgeRagHumanReviewTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/KnowledgeSearchRelevanceMetrics.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/KnowledgeSearchRelevanceMetricsTest.java
+/home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/OutboxPropertiesTest.java
+/home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/OutboxPublisherTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/TicketAnalysisServiceTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/TicketDiagnosticToolsTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/TicketServiceTest.java

@@ -142,3 +142,77 @@ configuration. Les résultats incluent la distance cosine, les identifiants docu
 fichier versionné et les métadonnées de source réellement disponibles. Une liste vide signifie qu'aucun résultat
 admissible n'a été trouvé; l'absence du fournisseur d'embeddings renvoie `503`. Cette route ne génère pas de réponse
 par LLM.
+
+## Outbox transactionnelle vers n8n
+
+Lorsqu'un ticket est créé, `TicketService.createTicket` enregistre aussi un événement `ticket.created` dans
+`outbox_events`, dans la même transaction que le ticket. Un échec d'insertion annule les deux. L'événement contient
+un UUID stable (`eventId`), le type d'agrégat et son identifiant, ainsi qu'un JSON versionné avec l'identifiant du
+ticket, sa catégorie, sa priorité et son statut. Le titre, la description, les pièces jointes et l'identité du
+créateur ne sont pas transmis.
+
+La migration Flyway V10 crée la table. Le cycle de vie est `PENDING` → `PROCESSING` → `PUBLISHED`, ou retour à
+`PENDING` après échec jusqu'à `FAILED` après la limite configurée. `locked_until` permet de reprendre les
+réservations après l'arrêt d'un processus; `claim_token` empêche un ancien worker de modifier une réservation
+reprise. SQL Server réserve un événement par transaction courte; le webhook est appelé après le commit, sans
+transaction SQL ouverte. Les workers d'instances différentes partagent la réservation SQL.
+
+La publication est désactivée par défaut; l'application et les créations de tickets fonctionnent sans n8n. Les
+événements restent alors en attente et seront publiés si la fonctionnalité est activée ultérieurement. Pour
+l'activer, configurer dans l'environnement du backend une URL de webhook accessible depuis le conteneur et un secret
+aléatoire distinct de `ASSISTIA_N8N_API_KEY`. En production, utiliser HTTPS; une URL HTTP n'est adaptée qu'à un
+réseau local/de conteneurs de confiance. Exemple de génération locale d'un secret (ne pas inscrire sa sortie dans
+Git ni dans un rapport) :
+
+```sh
+openssl rand -hex 32
+```
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `ASSISTIA_OUTBOX_ENABLED` | `false` | Active uniquement le worker HTTP; les événements sont toujours enregistrés |
+| `ASSISTIA_OUTBOX_WEBHOOK_URL` | vide | URL du webhook sortant n8n |
+| `ASSISTIA_OUTBOX_HMAC_SECRET` | vide | Secret HMAC dédié, obligatoire si la publication est activée (32 octets minimum) |
+| `ASSISTIA_OUTBOX_POLL_INTERVAL_MS` | `1000` | Délai fixe entre les cycles |
+| `ASSISTIA_OUTBOX_BATCH_SIZE` | `10` | Maximum d'événements traités par cycle; chaque événement est réservé juste avant son envoi |
+| `ASSISTIA_OUTBOX_MAX_ATTEMPTS` | `10` | Nombre maximal de tentatives de livraison |
+| `ASSISTIA_OUTBOX_RESERVATION_SECONDS` | `120` | Durée d'une réservation avant récupération automatique |
+| `ASSISTIA_OUTBOX_CONNECT_TIMEOUT_MS` | `2000` | Timeout de connexion HTTP |
+| `ASSISTIA_OUTBOX_READ_TIMEOUT_MS` | `5000` | Timeout de lecture HTTP |
+
+Si l'activation est demandée sans URL valide ou sans secret conforme, le démarrage échoue explicitement. Les
+timeouts cumulés doivent rester inférieurs à la durée de réservation. Les erreurs HTTP non 2xx et erreurs réseau
+sont retentées avec un délai exponentiel de 5 secondes, plafonné à une heure; `last_error` ne conserve que le code
+HTTP ou la classe d'erreur, jamais le corps de réponse ou le secret. Les événements `FAILED` n'ont pas encore
+d'interface de rejeu; ils nécessitent une procédure opérationnelle contrôlée.
+
+Contrat envoyé (`Content-Type: application/json`) :
+
+```json
+{
+  "eventId": "c9db8d73-8163-4f20-86d5-3ef189e8a7a5",
+  "eventType": "ticket.created",
+  "eventVersion": 1,
+  "occurredAt": "2026-12-05T12:00:00Z",
+  "data": {
+    "ticketId": 123,
+    "category": "NETWORK",
+    "priority": "MEDIUM",
+    "status": "OPEN"
+  }
+}
+```
+
+Chaque tentative ajoute `X-AssistIA-Event-Timestamp` (secondes Unix) et
+`X-AssistIA-Signature: v1=<hex>`. La signature est HMAC-SHA-256 du texte
+`timestamp + "." + corps HTTP brut UTF-8`; le secret n'est jamais envoyé. Le workflow n8n devra vérifier la
+signature sur les octets bruts, rejeter les timestamps hors d'une fenêtre courte, comparer la signature en temps
+constant et dédupliquer durablement par `eventId`. Cette valeur peut aussi servir de `Idempotency-Key` pour
+`POST /api/integration/tickets/{ticketId}/analyses`.
+
+La livraison est **au moins une fois**, jamais exactement une fois: si le webhook accepte l'événement mais que
+l'application s'arrête avant le marquage `PUBLISHED`, il peut être envoyé à nouveau. Un HTTP 2xx confirme seulement
+l'acceptation du webhook, pas l'achèvement du workflow n8n. Les événements publiés ne sont pas encore purgés; une
+politique de rétention et un mécanisme opérateur de rejeu restent à définir avant une exploitation durable à grande
+échelle. L'API technique actuelle ne permet pas à n8n de relire un ticket complet; le contrat minimal évite donc
+d'inclure des données de ticket qui ne sont pas nécessaires au déclenchement.

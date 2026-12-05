@@ -1,6 +1,7 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/AssistiaApplication.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/config/GeminiApiKeyCondition.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/config/GeminiConfiguration.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/config/OutboxPublisherConfiguration.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/AdminUserController.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/ApiExceptionHandler.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/AuthController.java
@@ -16,8 +17,11 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/ChangeTicketPriorityRequest.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/ChangeTicketStatusRequest.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/CreateTicketRequest.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/IntegrationErrorResponse.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/OutboxWebhookEvent.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/TicketAnalysisContent.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/TicketAnalysisResponse.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/TicketCreatedEventData.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/TicketResponse.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/UpdateTicketRequest.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/dto/auth/AuthenticatedUserResponse.java
@@ -42,6 +46,8 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/KnowledgeDocumentVersion.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/KnowledgeDocumentVersionId.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/KnowledgeIndexingStatus.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/OutboxEvent.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/OutboxEventStatus.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/Ticket.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/TicketCategory.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/entity/TicketPriority.java
@@ -55,6 +61,8 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/KnowledgeChunkVectorRepository.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/KnowledgeDocumentRepository.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/KnowledgeDocumentVersionRepository.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/OutboxEventClaimRepository.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/OutboxEventJpaRepository.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/TicketRepository.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/UserRepository.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/security/AssistiaPrincipal.java
@@ -66,6 +74,7 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/AdminBootstrapService.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/AnalysisTicketContext.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/AuthService.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/ClaimedOutboxEvent.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/DiagnosticDeadline.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/DiagnosticDeadlineExceededException.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/DiagnosticGenerationProvider.java
@@ -89,6 +98,12 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/KnowledgeDocumentPublicationService.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/KnowledgeDocumentSearchService.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/KnowledgeRagGenerationProvider.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/OutboxEventService.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/OutboxHmacSigner.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/OutboxProperties.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/OutboxPublisher.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/SqlServerApplicationLockException.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/SqlServerIdempotencyLock.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/TicketAnalysisService.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/TicketDiagnosticTools.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/TicketService.java

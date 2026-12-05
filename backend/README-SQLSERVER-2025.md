@@ -525,5 +525,50 @@ Le POST exige l'en-tête `Idempotency-Key`. Cette clé est limitée à 128 carac
 soulignés, deux-points ou tirets. Une clé rejouée pour le même ticket retourne l'analyse persistée existante.
 La migration `V9` ajoute une colonne nullable et un index unique filtré par ticket et clé.
 
+Les demandes techniques prennent aussi un verrou SQL Server `sp_getapplock` exclusif, propriété de session,
+sur une ressource dérivée du ticket et du SHA-256 de la clé. Le verrou utilise une connexion JDBC dédiée ouverte
+hors du pool applicatif; aucune transaction Spring n'est maintenue pendant l'appel Gemini. L'acquisition attend au
+plus une seconde. Une expiration retourne `409` avec le code `ANALYSIS_IN_PROGRESS`; annulation, interblocage et
+autres retours négatifs de SQL Server ne lancent jamais Gemini. Le verrou est libéré explicitement avant fermeture
+de la connexion; si sa libération échoue, la connexion est avortée pour fermer la session SQL. L'index unique V9
+reste la protection finale contre les doublons persistés.
+
+Les tests H2 vérifient le flux applicatif, mais ne valident pas la sémantique du verrou SQL Server. Le test
+concurrent opt-in utilise uniquement la base isolée `AssistIAV6Test` et un fournisseur Gemini simulé :
+
+```sh
+cd backend
+ASSISTIA_SQLSERVER_V6_TESTS=true mvn -q -Dtest=IntegrationIdempotencySqlServerTest test
+```
+
+Il couvre la même clé concurrente, les retries après succès, erreur Gemini et erreur de persistance, ainsi que
+l'indépendance entre clés ou tickets distincts.
+
 Cette API réutilise `TicketAnalysisService` et ne permet aucune modification du statut, de la priorité, de la
 catégorie ou de l'assignation. Elle ne crée aucun workflow n8n ni webhook sortant.
+
+## Phase 8.3 — Outbox transactionnelle
+
+La migration `V10__create_transactional_outbox.sql` crée `dbo.outbox_events`, avec un UUID d'événement stable,
+un JSON contrôlé par `ISJSON`, les états `PENDING`, `PROCESSING`, `PUBLISHED` et `FAILED`, le compteur de tentatives
+et les dates de publication/reprise. Les index filtrés couvrent les événements en attente et les réservations
+expirées. `locked_until` permet la récupération après arrêt; `claim_token` empêche un worker dont le bail a expiré
+de modifier l'état d'une réservation plus récente.
+
+Le ticket et son événement sont insérés par la même transaction Spring. Le worker réserve les événements un par un
+par une mise à jour SQL Server atomique à verrous de ligne; il valide cette transaction avant le POST HTTP. Le POST
+est signé avec un secret HMAC distinct de la clé API entrante. La publication désactivée par défaut permet le
+démarrage sans n8n; l'activation exige une URL HTTP(S) absolue et un secret HMAC d'au moins 32 octets UTF-8.
+Voir [README.md](./README.md) pour le schéma HTTP, la vérification n8n et les variables de configuration.
+
+Le test ci-dessous vérifie la réservation concurrente et la reprise de bail expiré avec la sémantique SQL Server
+réelle; il reste opt-in et ne doit viser que la base isolée `AssistIAV6Test` :
+
+```sh
+cd backend
+ASSISTIA_SQLSERVER_V6_TESTS=true mvn -q -Dtest=OutboxEventClaimSqlServerTest test
+```
+
+Les tests H2 ne prouvent pas la garantie de réservation multi-instance. La livraison reste au moins une fois:
+n8n doit dédupliquer sur `eventId`; la rétention des lignes publiées et le rejeu opérateur des événements `FAILED`
+restent à mettre en place.

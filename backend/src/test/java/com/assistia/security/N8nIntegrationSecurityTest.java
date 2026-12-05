@@ -10,6 +10,8 @@ import com.assistia.repository.AIAnalysisRepository;
 import com.assistia.repository.TicketRepository;
 import com.assistia.repository.UserRepository;
 import com.assistia.service.GeminiAnalysisProvider;
+import com.assistia.service.SqlServerApplicationLockException;
+import com.assistia.service.SqlServerIdempotencyLock;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,10 +25,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -59,6 +65,9 @@ class N8nIntegrationSecurityTest {
     @MockitoBean
     private GeminiAnalysisProvider geminiAnalysisProvider;
 
+    @MockitoBean
+    private SqlServerIdempotencyLock idempotencyLock;
+
     private Long ticketId;
 
     @BeforeEach
@@ -83,6 +92,10 @@ class N8nIntegrationSecurityTest {
                 creator,
                 null));
         ticketId = ticket.getId();
+        doAnswer(invocation -> {
+            Supplier<?> operation = invocation.getArgument(2);
+            return operation.get();
+        }).when(idempotencyLock).withLock(anyLong(), anyString(), any());
     }
 
     @Test
@@ -112,6 +125,22 @@ class N8nIntegrationSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"ticketId\":" + ticketId + ",\"question\":\"Diagnostiquer\"}"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void reportsAnExplicitConflictWhenTheIdempotencyLockIsBusy() throws Exception {
+        org.mockito.Mockito.reset(idempotencyLock);
+        org.mockito.Mockito.when(idempotencyLock.withLock(
+                        org.mockito.ArgumentMatchers.eq(ticketId),
+                        org.mockito.ArgumentMatchers.eq("busy-key"),
+                        any()))
+                .thenThrow(new SqlServerApplicationLockException(-1));
+
+        mockMvc.perform(post("/api/integration/tickets/{ticketId}/analyses", ticketId)
+                        .header(API_KEY_HEADER, API_KEY)
+                        .header("Idempotency-Key", "busy-key"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ANALYSIS_IN_PROGRESS"));
     }
 
     @Test

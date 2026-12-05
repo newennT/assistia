@@ -24,10 +24,15 @@ public class TicketService {
 
     private final TicketRepository ticketRepository;
     private final UserRepository userRepository;
+    private final OutboxEventService outboxEventService;
 
-    public TicketService(TicketRepository ticketRepository, UserRepository userRepository) {
+    public TicketService(
+            TicketRepository ticketRepository,
+            UserRepository userRepository,
+            OutboxEventService outboxEventService) {
         this.ticketRepository = ticketRepository;
         this.userRepository = userRepository;
+        this.outboxEventService = outboxEventService;
     }
 
     @Transactional
@@ -45,7 +50,10 @@ public class TicketService {
         requireValue(category, "La catégorie est obligatoire.");
 
         User creator = findUser(creatorId, "créateur");
-        return ticketRepository.save(new Ticket(title, description, status, priority, category, creator, null));
+        Ticket ticket = ticketRepository.save(
+                new Ticket(title, description, status, priority, category, creator, null));
+        outboxEventService.recordTicketCreated(ticket);
+        return ticket;
     }
 
     public Ticket getTicketById(Long ticketId) {

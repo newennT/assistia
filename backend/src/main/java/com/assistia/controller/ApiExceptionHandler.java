@@ -1,6 +1,8 @@
 package com.assistia.controller;
 
 import com.assistia.dto.ApiErrorResponse;
+import com.assistia.dto.IntegrationErrorResponse;
+import com.assistia.service.SqlServerApplicationLockException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -47,6 +49,40 @@ public class ApiExceptionHandler {
         HttpStatus status = HttpStatus.valueOf(exception.getStatusCode().value());
         return response(status, exception.getReason() == null ? status.getReasonPhrase() : exception.getReason(),
                 request);
+    }
+
+    @ExceptionHandler(SqlServerApplicationLockException.class)
+    public ResponseEntity<IntegrationErrorResponse> handleApplicationLockFailure(
+            SqlServerApplicationLockException exception,
+            HttpServletRequest request) {
+        HttpStatus status;
+        String code;
+        String message;
+        switch (exception.returnCode()) {
+            case -1 -> {
+                status = HttpStatus.CONFLICT;
+                code = "ANALYSIS_IN_PROGRESS";
+                message = "Une analyse utilisant cette clé est déjà en cours.";
+            }
+            case -2 -> {
+                status = HttpStatus.SERVICE_UNAVAILABLE;
+                code = "ANALYSIS_LOCK_CANCELLED";
+                message = "La demande de verrouillage a été annulée.";
+            }
+            case -3 -> {
+                status = HttpStatus.SERVICE_UNAVAILABLE;
+                code = "ANALYSIS_LOCK_DEADLOCK";
+                message = "Le verrou d'analyse n'a pas pu être acquis.";
+            }
+            default -> {
+                status = HttpStatus.SERVICE_UNAVAILABLE;
+                code = "ANALYSIS_LOCK_UNAVAILABLE";
+                message = "Le verrou d'analyse est momentanément indisponible.";
+            }
+        }
+        return ResponseEntity.status(status)
+                .body(new IntegrationErrorResponse(
+                        status.value(), status.getReasonPhrase(), code, message, request.getRequestURI()));
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)

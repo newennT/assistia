@@ -20,19 +20,26 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class TicketAnalysisServiceTest {
 
     private TicketService ticketService;
     private AIAnalysisPersistenceService persistenceService;
+    private SqlServerIdempotencyLock idempotencyLock;
     private ObjectProvider<GeminiAnalysisProvider> providerProvider;
     private GeminiAnalysisProvider provider;
     private TicketAnalysisService analysisService;
@@ -42,12 +49,18 @@ class TicketAnalysisServiceTest {
     void setUp() {
         ticketService = mock(TicketService.class);
         persistenceService = mock(AIAnalysisPersistenceService.class);
+        idempotencyLock = mock(SqlServerIdempotencyLock.class);
         providerProvider = mock(ObjectProvider.class);
         provider = mock(GeminiAnalysisProvider.class);
         ObjectMapper objectMapper = new ObjectMapper();
         Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
         analysisService = new TicketAnalysisService(
-                ticketService, persistenceService, providerProvider, objectMapper, validator, "gemini-3.8-flash");
+                ticketService, persistenceService, idempotencyLock, providerProvider,
+                objectMapper, validator, "gemini-3.8-flash");
+        doAnswer(invocation -> {
+            Supplier<?> operation = invocation.getArgument(2);
+            return operation.get();
+        }).when(idempotencyLock).withLock(anyLong(), anyString(), any());
     }
 
     @Test
@@ -74,6 +87,7 @@ class TicketAnalysisServiceTest {
                 "[\"Tester la résolution DNS\"]", new BigDecimal("0.7500"), "gemini-3.8-flash");
         assertThat(ticket.getPriority()).isEqualTo(TicketPriority.MEDIUM);
         assertThat(ticket.getStatus()).isEqualTo(TicketStatus.OPEN);
+        verify(idempotencyLock, never()).withLock(anyLong(), anyString(), any());
     }
 
     @Test
@@ -155,6 +169,78 @@ class TicketAnalysisServiceTest {
         assertThat(history).hasSize(1);
         assertThat(history.get(0).ticketId()).isEqualTo(42L);
         assertThat(history.get(0).suggestedCategory()).isEqualTo(TicketCategory.VPN);
+    }
+
+    @Test
+    void returnsExistingIntegrationAnalysisWithoutTakingLockOrCallingGemini() {
+        com.assistia.entity.AIAnalysis stored = persistedAnalysis(ticket());
+        when(persistenceService.findIntegrationAnalysis(42L, "retry-key"))
+                .thenReturn(Optional.of(stored));
+
+        TicketAnalysisResponse response = analysisService.analyzeForIntegration(42L, "retry-key");
+
+        assertThat(response.id()).isEqualTo(5L);
+        verifyNoInteractions(idempotencyLock);
+        verify(providerProvider, never()).getIfAvailable();
+    }
+
+    @Test
+    void rechecksExistingAnalysisAfterLockBeforeCallingGemini() {
+        com.assistia.entity.AIAnalysis stored = persistedAnalysis(ticket());
+        when(persistenceService.findIntegrationAnalysis(42L, "retry-key"))
+                .thenReturn(Optional.empty(), Optional.of(stored));
+
+        TicketAnalysisResponse response = analysisService.analyzeForIntegration(42L, "retry-key");
+
+        assertThat(response.id()).isEqualTo(5L);
+        verify(idempotencyLock).withLock(anyLong(), anyString(), any());
+        verify(providerProvider, never()).getIfAvailable();
+    }
+
+    @Test
+    void retriesAfterGeminiFailureOnceLockHasBeenReleased() throws Exception {
+        Ticket ticket = ticket();
+        when(ticketService.getTicketById(42L)).thenReturn(ticket);
+        when(persistenceService.findIntegrationAnalysis(42L, "retry-key"))
+                .thenReturn(Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty());
+        when(providerProvider.getIfAvailable()).thenReturn(provider);
+        when(provider.generate(any(), any(), any()))
+                .thenThrow(new GeminiProviderException(504))
+                .thenReturn(validJson());
+        com.assistia.entity.AIAnalysis saved = persistedAnalysis(ticket);
+        when(persistenceService.persist(any(), any(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(saved);
+
+        assertThatThrownBy(() -> analysisService.analyzeForIntegration(42L, "retry-key"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        exception -> assertThat(exception.getStatusCode()).isEqualTo(HttpStatus.GATEWAY_TIMEOUT));
+
+        TicketAnalysisResponse retry = analysisService.analyzeForIntegration(42L, "retry-key");
+
+        assertThat(retry.id()).isEqualTo(5L);
+        verify(provider, org.mockito.Mockito.times(2)).generate(any(), any(), any());
+        verify(persistenceService).persist(
+                42L, "VPN indisponible après une mise à jour.", TicketCategory.VPN, TicketPriority.HIGH,
+                "[\"Résolution DNS défaillante\"]", "[\"Tester la résolution DNS\"]",
+                new BigDecimal("0.7500"), "gemini-3.8-flash", "retry-key");
+    }
+
+    @Test
+    void doesNotCallGeminiWhenApplicationLockIsBusy() {
+        org.mockito.Mockito.reset(idempotencyLock);
+        when(persistenceService.findIntegrationAnalysis(42L, "retry-key"))
+                .thenReturn(Optional.empty());
+        when(idempotencyLock.withLock(
+                org.mockito.ArgumentMatchers.eq(42L),
+                org.mockito.ArgumentMatchers.eq("retry-key"),
+                any()))
+                .thenThrow(new SqlServerApplicationLockException(-1));
+
+        assertThatThrownBy(() -> analysisService.analyzeForIntegration(42L, "retry-key"))
+                .isInstanceOfSatisfying(SqlServerApplicationLockException.class,
+                        exception -> assertThat(exception.returnCode()).isEqualTo(-1));
+
+        verify(providerProvider, never()).getIfAvailable();
     }
 
     private Ticket ticket() {
