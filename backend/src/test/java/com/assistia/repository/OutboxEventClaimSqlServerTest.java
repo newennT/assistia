@@ -110,6 +110,18 @@ class OutboxEventClaimSqlServerTest {
                 eventId)).isEqualTo("PENDING");
 
         ClaimedOutboxEvent retryClaim = claims.claimBatch(1, 2, 120).getFirst();
+        assertThat(claims.markPublished(eventId, firstClaim.claimToken())).isFalse();
+        assertThat(claims.markFailed(
+                eventId, firstClaim.claimToken(), firstClaim.attempts(), 2, 0, "stale worker")).isFalse();
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM dbo.outbox_events WHERE id=?",
+                String.class,
+                eventId)).isEqualTo("PROCESSING");
+        assertThat(jdbc.queryForObject(
+                "SELECT CONVERT(varchar(36), claim_token) FROM dbo.outbox_events WHERE id=?",
+                String.class,
+                eventId)).isEqualTo(retryClaim.claimToken().toString());
+
         assertThat(claims.markPublished(eventId, retryClaim.claimToken())).isTrue();
         assertThat(jdbc.queryForObject(
                 "SELECT status FROM dbo.outbox_events WHERE id=?",
@@ -119,7 +131,6 @@ class OutboxEventClaimSqlServerTest {
                 "SELECT published_at FROM dbo.outbox_events WHERE id=?",
                 java.time.LocalDateTime.class,
                 eventId)).isNotNull();
-        assertThat(claims.markPublished(eventId, firstClaim.claimToken())).isFalse();
     }
 
     private List<ClaimedOutboxEvent> claimAfter(CountDownLatch start) throws InterruptedException {
