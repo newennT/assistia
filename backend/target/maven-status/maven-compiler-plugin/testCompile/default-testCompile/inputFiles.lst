@@ -10,6 +10,7 @@
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/repository/TicketSimilarDiagnosticSearchRepositoryTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/security/AuthAndTicketSecurityIntegrationTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/security/BootstrapCliContextTest.java
+/home/newenn/projets/assistia/backend/src/test/java/com/assistia/security/N8nIntegrationSecurityTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/AIAnalysisPersistenceServiceTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/AdminBootstrapServiceTest.java
 /home/newenn/projets/assistia/backend/src/test/java/com/assistia/service/DiagnosticAgentEvaluationTest.java

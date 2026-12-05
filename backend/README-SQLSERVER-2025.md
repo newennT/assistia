@@ -508,3 +508,22 @@ Le rapport humain est écrit sous `target/diagnostic-evaluation/` par défaut; `
 permet de choisir un autre chemin. Aucun juge Gemini n'est utilisé. Les métriques automatiques mesurent des
 comportements et invariants déterministes; elles ne démontrent pas à elles seules la justesse sémantique ni la
 fiabilité du diagnostic. Une évaluation réelle Gemini reste opt-in et doit être complétée par revue humaine.
+
+## API technique n8n
+
+La phase 8.2 expose une API limitée sous `/api/integration/**`. Elle exige l'en-tête
+`X-AssistIA-Integration-Key` et utilise `ASSISTIA_N8N_API_KEY` comme secret dédié. Le secret n'est pas stocké dans
+Git ni journalisé. Une clé absente ou incorrecte donne une réponse `401`; l'utilisation de cette clé sur les routes
+humaines donne `403`. Le principal technique porte uniquement `ROLE_INTEGRATION`.
+
+Routes disponibles :
+
+- `POST /api/integration/tickets/{ticketId}/analyses`
+- `GET /api/integration/tickets/{ticketId}/analyses/{analysisId}`
+
+Le POST exige l'en-tête `Idempotency-Key`. Cette clé est limitée à 128 caractères alphanumériques, points,
+soulignés, deux-points ou tirets. Une clé rejouée pour le même ticket retourne l'analyse persistée existante.
+La migration `V9` ajoute une colonne nullable et un index unique filtré par ticket et clé.
+
+Cette API réutilise `TicketAnalysisService` et ne permet aucune modification du statut, de la priorité, de la
+catégorie ou de l'assignation. Elle ne crée aucun workflow n8n ni webhook sortant.

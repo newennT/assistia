@@ -11,6 +11,7 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.6-flash}
       GEMINI_TIMEOUT_MS: ${GEMINI_TIMEOUT_MS:-90000}
+      ASSISTIA_N8N_API_KEY: ${ASSISTIA_N8N_API_KEY:-}
     ports:
       - "8080:8080"
     depends_on:

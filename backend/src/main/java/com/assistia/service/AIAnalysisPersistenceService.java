@@ -34,16 +34,45 @@ public class AIAnalysisPersistenceService {
             String suggestedActionsJson,
             BigDecimal confidence,
             String model) {
+        return persist(ticketId, summary, category, priority, possibleCausesJson,
+                suggestedActionsJson, confidence, model, null);
+    }
+
+    @Transactional
+    public AIAnalysis persist(
+            Long ticketId,
+            String summary,
+            TicketCategory category,
+            TicketPriority priority,
+            String possibleCausesJson,
+            String suggestedActionsJson,
+            BigDecimal confidence,
+            String model,
+            String integrationIdempotencyKey) {
         Ticket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new EntityNotFoundException("Ticket introuvable : " + ticketId));
         AIAnalysis analysis = new AIAnalysis(
                 ticket, summary, category, priority, possibleCausesJson, suggestedActionsJson,
-                confidence, model);
+                confidence, model, integrationIdempotencyKey);
         return analysisRepository.saveAndFlush(analysis);
     }
 
     @Transactional(readOnly = true)
     public List<AIAnalysis> history(Long ticketId) {
         return analysisRepository.findAllByTicket_IdOrderByCreatedAtDesc(ticketId);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<AIAnalysis> findIntegrationAnalysis(
+            Long ticketId,
+            String integrationIdempotencyKey) {
+        return analysisRepository.findByTicket_IdAndIntegrationIdempotencyKey(
+                ticketId, integrationIdempotencyKey);
+    }
+
+    @Transactional(readOnly = true)
+    public AIAnalysis getByIdForTicket(Long ticketId, Long analysisId) {
+        return analysisRepository.findByIdAndTicket_Id(analysisId, ticketId)
+                .orElseThrow(() -> new EntityNotFoundException("Analyse introuvable : " + analysisId));
     }
 }

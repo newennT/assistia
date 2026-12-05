@@ -51,7 +51,7 @@ public class GeminiConfiguration {
             @Qualifier("geminiClient") Client geminiClient,
             ObjectMapper objectMapper,
             TicketDiagnosticTools diagnosticTools,
-            @Value("${assistia.gemini.model}") String model) {
+            @Value("${assistia.gemini.model:gemini-3.6-flash}") String model) {
         return new GeminiStructuredOutputProvider(geminiClient.models, objectMapper, model, diagnosticTools);
     }
 
@@ -62,7 +62,7 @@ public class GeminiConfiguration {
             ObjectMapper objectMapper,
             Validator validator,
             DiagnosticToolExecutor diagnosticToolExecutor,
-            @Value("${assistia.gemini.model}") String model,
+            @Value("${assistia.gemini.model:gemini-3.6-flash}") String model,
             @Value("${assistia.diagnostic.max-tool-calls:3}") int maxToolCalls,
             @Value("${assistia.diagnostic.max-tool-turns:2}") int maxToolTurns,
             @Value("${assistia.diagnostic.max-tool-result-characters:24000}") int maxToolResultCharacters,
@@ -95,7 +95,7 @@ public class GeminiConfiguration {
     KnowledgeRagGenerationProvider geminiKnowledgeRagGenerationProvider(
             @Qualifier("geminiClient") Client geminiClient,
             ObjectMapper objectMapper,
-            @Value("${assistia.gemini.model}") String model) {
+            @Value("${assistia.gemini.model:gemini-3.6-flash}") String model) {
         return new GeminiKnowledgeRagGenerationProvider(geminiClient.models, objectMapper, model);
     }
 }

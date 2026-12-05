@@ -80,6 +80,7 @@ public class SecurityConfig {
             CsrfTokenRepository csrfTokenRepository,
             SecurityContextRepository securityContextRepository,
             CorsConfigurationSource corsConfigurationSource,
+            N8nIntegrationAuthenticationFilter integrationAuthenticationFilter,
             ObjectMapper objectMapper) throws Exception {
         AuthenticationEntryPoint authenticationEntryPoint = (request, response, exception) ->
                 writeError(objectMapper, response, HttpStatus.UNAUTHORIZED,
@@ -91,6 +92,7 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
+                        .ignoringRequestMatchers("/api/integration/**")
                         .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .sessionManagement(session -> session
@@ -106,6 +108,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/diagnostics", "/api/diagnostics/**")
                         .hasAnyRole("TECHNICIAN", "ADMIN")
                         .requestMatchers("/api/knowledge-documents/**").hasAnyRole("TECHNICIAN", "ADMIN")
+                        .requestMatchers("/api/integration/**").hasRole("INTEGRATION")
                         .requestMatchers(HttpMethod.PATCH,
                                 "/api/tickets/*/status",
                                 "/api/tickets/*/priority",
@@ -117,6 +120,7 @@ public class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
+                .addFilterBefore(integrationAuthenticationFilter, BasicAuthenticationFilter.class)
                 .addFilterAfter(new CsrfCookieFilter(), BasicAuthenticationFilter.class);
         return http.build();
     }

@@ -6,6 +6,7 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/AuthController.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/DiagnosticController.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/HealthController.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/IntegrationController.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/KnowledgeDocumentAnswerController.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/KnowledgeDocumentController.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/controller/KnowledgeDocumentSearchController.java
@@ -58,6 +59,8 @@
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/repository/UserRepository.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/security/AssistiaPrincipal.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/security/AssistiaUserDetailsService.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/security/IntegrationPrincipal.java
+/home/newenn/projets/assistia/backend/src/main/java/com/assistia/security/N8nIntegrationAuthenticationFilter.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/security/SecurityConfig.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/AIAnalysisPersistenceService.java
 /home/newenn/projets/assistia/backend/src/main/java/com/assistia/service/AdminBootstrapService.java

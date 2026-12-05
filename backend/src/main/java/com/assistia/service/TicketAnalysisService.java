@@ -27,6 +27,7 @@ import java.util.Set;
 public class TicketAnalysisService {
 
     private static final int MAX_DESCRIPTION_LENGTH = 12_000;
+    private static final int MAX_INTEGRATION_IDEMPOTENCY_KEY_LENGTH = 128;
 
     private final TicketService ticketService;
     private final AIAnalysisPersistenceService persistenceService;
@@ -41,7 +42,7 @@ public class TicketAnalysisService {
             ObjectProvider<GeminiAnalysisProvider> providerProvider,
             ObjectMapper objectMapper,
             Validator validator,
-            @Value("${assistia.gemini.model}") String model) {
+            @Value("${assistia.gemini.model:gemini-3.6-flash}") String model) {
         this.ticketService = ticketService;
         this.persistenceService = persistenceService;
         this.providerProvider = providerProvider;
@@ -52,6 +53,43 @@ public class TicketAnalysisService {
 
     public TicketAnalysisResponse analyze(Long ticketId, Long userId, UserRole role) {
         Ticket ticket = authorizedTicket(ticketId, userId, role);
+        return generateAndPersist(ticketId, ticket, userId, role, null);
+    }
+
+    public TicketAnalysisResponse analyzeForIntegration(
+            Long ticketId,
+            String integrationIdempotencyKey) {
+        requireIntegrationId(ticketId);
+        requireIntegrationIdempotencyKey(integrationIdempotencyKey);
+
+        java.util.Optional<AIAnalysis> existing =
+                persistenceService.findIntegrationAnalysis(ticketId, integrationIdempotencyKey);
+        if (existing.isPresent()) {
+            return response(existing.get());
+        }
+
+        Ticket ticket = ticketService.getTicketById(ticketId);
+        return generateAndPersist(ticketId, ticket, null, null, integrationIdempotencyKey);
+    }
+
+    public TicketAnalysisResponse getIntegrationAnalysis(Long ticketId, Long analysisId) {
+        requireIntegrationId(ticketId);
+        requireIntegrationId(analysisId);
+        ticketService.getTicketById(ticketId);
+        try {
+            return response(persistenceService.getByIdForTicket(ticketId, analysisId));
+        } catch (DataAccessException exception) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
+                    "L'historique des analyses est momentanément indisponible.");
+        }
+    }
+
+    private TicketAnalysisResponse generateAndPersist(
+            Long ticketId,
+            Ticket ticket,
+            Long userId,
+            UserRole role,
+            String integrationIdempotencyKey) {
         if (ticket.getDescription().length() > MAX_DESCRIPTION_LENGTH) {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
                     "La description est trop longue pour être analysée.");
@@ -86,20 +124,42 @@ public class TicketAnalysisService {
         }
 
         try {
-            AIAnalysis saved = persistenceService.persist(
-                    ticketId,
-                    content.summary().trim(),
-                    content.suggestedCategory(),
-                    content.suggestedPriority(),
-                    objectMapper.writeValueAsString(content.possibleCauses()),
-                    objectMapper.writeValueAsString(content.suggestedActions()),
-                    content.confidence().setScale(4, RoundingMode.HALF_UP),
-                    model);
+            String possibleCausesJson = objectMapper.writeValueAsString(content.possibleCauses());
+            String suggestedActionsJson = objectMapper.writeValueAsString(content.suggestedActions());
+            java.math.BigDecimal confidence =
+                    content.confidence().setScale(4, RoundingMode.HALF_UP);
+            AIAnalysis saved = integrationIdempotencyKey == null
+                    ? persistenceService.persist(
+                            ticketId,
+                            content.summary().trim(),
+                            content.suggestedCategory(),
+                            content.suggestedPriority(),
+                            possibleCausesJson,
+                            suggestedActionsJson,
+                            confidence,
+                            model)
+                    : persistenceService.persist(
+                            ticketId,
+                            content.summary().trim(),
+                            content.suggestedCategory(),
+                            content.suggestedPriority(),
+                            possibleCausesJson,
+                            suggestedActionsJson,
+                            confidence,
+                            model,
+                            integrationIdempotencyKey);
             return response(saved, content.possibleCauses(), content.suggestedActions());
         } catch (JsonProcessingException exception) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "L'analyse a été générée mais n'a pas pu être enregistrée.");
         } catch (DataAccessException | EntityNotFoundException exception) {
+            if (integrationIdempotencyKey != null) {
+                java.util.Optional<AIAnalysis> existing = persistenceService.findIntegrationAnalysis(
+                        ticketId, integrationIdempotencyKey);
+                if (existing.isPresent()) {
+                    return response(existing.get());
+                }
+            }
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "L'analyse a été générée mais n'a pas pu être enregistrée.");
         }
@@ -112,6 +172,21 @@ public class TicketAnalysisService {
         } catch (DataAccessException exception) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR,
                     "L'historique des analyses est momentanément indisponible.");
+        }
+    }
+
+    private void requireIntegrationId(Long id) {
+        if (id == null || id <= 0) {
+            throw new IllegalArgumentException("Identifiant technique invalide.");
+        }
+    }
+
+    private void requireIntegrationIdempotencyKey(String key) {
+        if (key == null
+                || key.isBlank()
+                || key.length() > MAX_INTEGRATION_IDEMPOTENCY_KEY_LENGTH
+                || !key.matches("[A-Za-z0-9._:-]+")) {
+            throw new IllegalArgumentException("La clé d'idempotence est invalide.");
         }
     }
 

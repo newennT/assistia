@@ -63,6 +63,9 @@ public class AIAnalysis {
     @Column(name = "model_used", nullable = false, length = 100)
     private String modelUsed;
 
+    @Column(name = "integration_idempotency_key", length = 128)
+    private String integrationIdempotencyKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -77,6 +80,19 @@ public class AIAnalysis {
             String proposedActions,
             BigDecimal confidenceScore,
             String modelUsed) {
+        this(ticket, summary, suggestedCategory, suggestedPriority, possibleCauses,
+                proposedActions, confidenceScore, modelUsed, null);
+    }
+
+    public AIAnalysis(Ticket ticket,
+            String summary,
+            TicketCategory suggestedCategory,
+            TicketPriority suggestedPriority,
+            String possibleCauses,
+            String proposedActions,
+            BigDecimal confidenceScore,
+            String modelUsed,
+            String integrationIdempotencyKey) {
         this.ticket = ticket;
         this.summary = summary;
         this.suggestedCategory = suggestedCategory;
@@ -85,6 +101,7 @@ public class AIAnalysis {
         this.proposedActions = proposedActions;
         this.confidenceScore = confidenceScore;
         this.modelUsed = modelUsed;
+        this.integrationIdempotencyKey = integrationIdempotencyKey;
     }
 
     @PrePersist
